@@ -405,6 +405,32 @@
       </div>
 
       <div class="section">
+        <button class="collapse-toggle" id="emojiCollapseBtn" type="button">
+          <span id="emojiSectionLabel">Emoji 公仔</span>
+          <span class="collapse-arrow">▼</span>
+        </button>
+        <div class="collapse-body" id="emojiCollapseBody">
+          <div id="emojiPickerGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px">
+            <button type="button" class="shape-btn em-pick" data-em="🚀" style="height:38px;font-size:18px;padding:0">🚀</button>
+            <button type="button" class="shape-btn em-pick" data-em="✅" style="height:38px;font-size:18px;padding:0">✅</button>
+            <button type="button" class="shape-btn em-pick" data-em="⚠️" style="height:38px;font-size:18px;padding:0">⚠️</button>
+            <button type="button" class="shape-btn em-pick" data-em="❌" style="height:38px;font-size:18px;padding:0">❌</button>
+            <button type="button" class="shape-btn em-pick" data-em="💡" style="height:38px;font-size:18px;padding:0">💡</button>
+            <button type="button" class="shape-btn em-pick" data-em="📌" style="height:38px;font-size:18px;padding:0">📌</button>
+            <button type="button" class="shape-btn em-pick" data-em="🔄" style="height:38px;font-size:18px;padding:0">🔄</button>
+            <button type="button" class="shape-btn em-pick" data-em="📊" style="height:38px;font-size:18px;padding:0">📊</button>
+            <button type="button" class="shape-btn em-pick" data-em="👤" style="height:38px;font-size:18px;padding:0">👤</button>
+            <button type="button" class="shape-btn em-pick" data-em="🤖" style="height:38px;font-size:18px;padding:0">🤖</button>
+            <button type="button" class="shape-btn em-pick" data-em="📦" style="height:38px;font-size:18px;padding:0">📦</button>
+            <button type="button" class="shape-btn em-pick" data-em="🚚" style="height:38px;font-size:18px;padding:0">🚚</button>
+            <button type="button" class="shape-btn em-pick" data-em="📝" style="height:38px;font-size:18px;padding:0">📝</button>
+            <button type="button" class="shape-btn em-pick" data-em="🔍" style="height:38px;font-size:18px;padding:0">🔍</button>
+            <button type="button" class="shape-btn em-pick" data-em="🎉" style="height:38px;font-size:18px;padding:0">🎉</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
         <button class="collapse-toggle" id="toolsCollapseBtn" type="button">
           <span data-i18n="toolsSection">工具與排列</span>
           <span class="collapse-arrow">▼</span>
@@ -1341,6 +1367,7 @@
     $('#langEnBtn').classList.toggle('active', lang() === 'en');
     $('#langCnBtn').classList.toggle('active', lang() === 'cn');
     $('#shapeSearchInput').placeholder = dict.shapeSearchPlaceholder;
+    if ($('#emojiSectionLabel')) $('#emojiSectionLabel').textContent = lang() === 'en' ? 'Emoji Stickers' : 'Emoji 公仔';
 
     $$('[data-i18n]').forEach(node => {
       const k = node.getAttribute('data-i18n');
@@ -1884,7 +1911,75 @@
     return { side: sideKey, pt: rotatePoint(localPt, c, angle) };
   }
 
-  function boundaryPortInfo(n, toward, fixedSide = 'auto', isSource = true, otherNode = null) {
+  function closestPerimeterPoint(n, pt) {
+    const c = itemCenter(n);
+    const angle = Number(n.angle || 0);
+    const localPt = rotatePoint(pt, c, -angle);
+    const cx = n.x + n.w / 2;
+    const cy = n.y + n.h / 2;
+
+    if (n.shape === 'ellipse' || n.shape === 'connector') {
+      const rx = Math.max(8, n.w / 2);
+      const ry = Math.max(8, n.h / 2);
+      const ang = Math.atan2((localPt.y - cy) / ry, (localPt.x - cx) / rx);
+      const lx = cx + rx * Math.cos(ang);
+      const ly = cy + ry * Math.sin(ang);
+      const worldPt = rotatePoint({ x: lx, y: ly }, c, angle);
+      return {
+        pt: worldPt,
+        anchor: {
+          nx: Math.max(0, Math.min(1, (lx - n.x) / Math.max(1, n.w))),
+          ny: Math.max(0, Math.min(1, (ly - n.y) / Math.max(1, n.h)))
+        }
+      };
+    }
+
+    const clampedX = Math.max(n.x, Math.min(n.x + n.w, localPt.x));
+    const clampedY = Math.max(n.y, Math.min(n.y + n.h, localPt.y));
+    let lx = clampedX;
+    let ly = clampedY;
+
+    // If inside box, project to nearest of the 4 edges so it sticks cleanly to the border
+    if (localPt.x >= n.x && localPt.x <= n.x + n.w && localPt.y >= n.y && localPt.y <= n.y + n.h) {
+      const dTop = Math.abs(localPt.y - n.y);
+      const dBot = Math.abs((n.y + n.h) - localPt.y);
+      const dLeft = Math.abs(localPt.x - n.x);
+      const dRight = Math.abs((n.x + n.w) - localPt.x);
+      const minD = Math.min(dTop, dBot, dLeft, dRight);
+      if (minD === dTop) ly = n.y;
+      else if (minD === dBot) ly = n.y + n.h;
+      else if (minD === dLeft) lx = n.x;
+      else lx = n.x + n.w;
+    }
+
+    const worldPt = rotatePoint({ x: lx, y: ly }, c, angle);
+    return {
+      pt: worldPt,
+      anchor: {
+        nx: Math.max(0, Math.min(1, (lx - n.x) / Math.max(1, n.w))),
+        ny: Math.max(0, Math.min(1, (ly - n.y) / Math.max(1, n.h)))
+      }
+    };
+  }
+
+  function resolveAnchorPoint(n, anchor) {
+    const c = itemCenter(n);
+    const angle = Number(n.angle || 0);
+    const lx = n.x + Math.max(0, Math.min(1, anchor.nx)) * n.w;
+    const ly = n.y + Math.max(0, Math.min(1, anchor.ny)) * n.h;
+    const pt = rotatePoint({ x: lx, y: ly }, c, angle);
+    const dx = lx - c.x;
+    const dy = ly - c.y;
+    let side = 'b';
+    if (Math.abs(dx / (n.w || 1)) > Math.abs(dy / (n.h || 1))) side = dx >= 0 ? 'r' : 'l';
+    else side = dy >= 0 ? 'b' : 't';
+    return { side, pt };
+  }
+
+  function boundaryPortInfo(n, toward, fixedSide = 'auto', isSource = true, otherNode = null, anchor = null) {
+    if (anchor && typeof anchor.nx === 'number' && typeof anchor.ny === 'number') {
+      return resolveAnchorPoint(n, anchor);
+    }
     if (['t', 'r', 'b', 'l'].includes(fixedSide)) {
       return portPointByKey(n, fixedSide);
     }
@@ -2028,24 +2123,24 @@
 
   function computeOrthoPoints(a, b, spreadOffset = 0, edge = null) {
     const ac = itemCenter(a), bc = itemCenter(b);
-    const infoA = boundaryPortInfo(a, bc, edge?.sourcePort || 'auto', true, b);
-    const infoB = boundaryPortInfo(b, ac, edge?.targetPort || 'auto', false, a);
+    const infoA = boundaryPortInfo(a, bc, edge?.sourcePort || 'auto', true, b, edge?.sourceAnchor || null);
+    const infoB = boundaryPortInfo(b, ac, edge?.targetPort || 'auto', false, a, edge?.targetAnchor || null);
     const p1 = { ...infoA.pt };
     const p2 = { ...infoB.pt };
 
-    // Only split port anchor when multiple edges share the exact same direction AND same port side
+    // When multiple edges connect the same pair on the same side, fan out cleanly in non-crossing order
     const sameSideEdges = edge ? state.edges.filter(e =>
       e.source === edge.source &&
       e.target === edge.target &&
       (e.sourcePort || 'auto') === (edge.sourcePort || 'auto')
     ) : [];
+    const sPos = sameSideEdges.length > 1 ? sameSideEdges.findIndex(e => e.id === edge.id) : 0;
+    const laneOffset = sameSideEdges.length > 1 ? (sPos - (sameSideEdges.length - 1) / 2) * 14 : 0;
     if (sameSideEdges.length > 1) {
-      const sPos = sameSideEdges.findIndex(e => e.id === edge.id);
-      const portShift = (sPos - (sameSideEdges.length - 1) / 2) * 16;
-      if (infoA.side === 't' || infoA.side === 'b') p1.x += portShift;
-      else p1.y += portShift;
-      if (infoB.side === 't' || infoB.side === 'b') p2.x += portShift;
-      else p2.y += portShift;
+      if (infoA.side === 't' || infoA.side === 'b') p1.x += laneOffset;
+      else p1.y += laneOffset;
+      if (infoB.side === 't' || infoB.side === 'b') p2.x += laneOffset;
+      else p2.y += laneOffset;
     }
 
     const stub = 26;
@@ -2083,8 +2178,9 @@
       }
     }
 
-    const midY = (s1.y + s2.y) / 2 + manualOffset;
-    const midX = (s1.x + s2.x) / 2 + manualOffset;
+    const shelfShift = sameSideEdges.length > 1 ? (sPos - (sameSideEdges.length - 1) / 2) * 10 : 0;
+    const midY = (s1.y + s2.y) / 2 + manualOffset + shelfShift;
+    const midX = (s1.x + s2.x) / 2 + manualOffset + shelfShift;
     const vFirstPts = [p1, s1, { x: s1.x, y: midY }, { x: s2.x, y: midY }, s2, p2];
     const hFirstPts = [p1, s1, { x: midX, y: s1.y }, { x: midX, y: s2.y }, s2, p2];
 
@@ -2153,8 +2249,8 @@
     const spread = edgeSpreadOffset(e) + Number(e.midOffset || 0);
     const routing = e.routing || 'curve';
     if (routing === 'orthogonal') return buildOrthogonal(a, b, edgeSpreadOffset(e), e);
-    const p1 = boundaryPortInfo(a, bc, e.sourcePort || 'auto', true, b).pt;
-    const p2 = boundaryPortInfo(b, ac, e.targetPort || 'auto', false, a).pt;
+    const p1 = boundaryPortInfo(a, bc, e.sourcePort || 'auto', true, b, e.sourceAnchor || null).pt;
+    const p2 = boundaryPortInfo(b, ac, e.targetPort || 'auto', false, a, e.targetAnchor || null).pt;
     if (routing === 'straight') return { ...buildStraight(p1, p2, spread), p1, p2 };
     return { ...buildCurve(p1, p2, spread), p1, p2 };
   }
@@ -2790,15 +2886,14 @@
         if (wireDrag.hoverTargetId) {
           const tgtNode = getNode(wireDrag.hoverTargetId);
           if (tgtNode) {
-            const tgtPorts = nodePorts(tgtNode);
-            tgtPorts.sort((a, b) => Math.hypot(a.x - wireDrag.curX, a.y - wireDrag.curY) - Math.hypot(b.x - wireDrag.curX, b.y - wireDrag.curY));
-            if (tgtPorts[0]) {
-              endPt = { x: tgtPorts[0].x, y: tgtPorts[0].y };
-              wireDrag.hoverPort = tgtPorts[0].k;
-            }
+            const snapRes = closestPerimeterPoint(tgtNode, { x: wireDrag.curX, y: wireDrag.curY });
+            endPt = snapRes.pt;
+            wireDrag.hoverAnchor = snapRes.anchor;
+            wireDrag.hoverPort = 'auto';
           }
         } else {
           wireDrag.hoverPort = 'auto';
+          wireDrag.hoverAnchor = null;
         }
         const outSide = wireDrag.fromPort && wireDrag.fromPort !== 'auto'
           ? wireDrag.fromPort
@@ -2857,7 +2952,13 @@
 
       const lines = textLines(n.text, Math.max(10, Math.floor(n.w / (n.fontSize * .62))), 3);
       const yBias = n.shape === 'cylinder' ? 6 : n.shape === 'intstore' ? 5 : 0;
-      const start = n.y + n.h / 2 + yBias - ((lines.length - 1) * n.fontSize * .58);
+      const blockH = (lines.length - 1) * n.fontSize * 1.15;
+      const va = n.vAlign || 'middle';
+      const start = va === 'top'
+        ? n.y + n.fontSize + 10 + yBias
+        : va === 'bottom'
+          ? n.y + n.h - blockH - 12
+          : n.y + n.h / 2 + yBias - ((lines.length - 1) * n.fontSize * .58);
       lines.forEach((line, i) => {
         bodyG.append(el('text', {
           class: 'node-text', x: n.x + n.w / 2, y: start + i * n.fontSize * 1.15,
@@ -3072,7 +3173,7 @@
     for (let i = state.nodes.length - 1; i >= 0; i--) {
       const n = state.nodes[i];
       if (n.id === excludeId || isNodeHiddenByCollapse(n)) continue;
-      if (pt.x >= n.x - 10 && pt.x <= n.x + n.w + 10 && pt.y >= n.y - 10 && pt.y <= n.y + n.h + 10) {
+      if (pt.x >= n.x - 24 && pt.x <= n.x + n.w + 24 && pt.y >= n.y - 24 && pt.y <= n.y + n.h + 24) {
         return n;
       }
     }
@@ -3309,16 +3410,16 @@
       const activeNode = hoverNode || getNode(edgeEndpointDrag.nodeId);
       if (!activeNode) return;
       edgeEndpointDrag.nodeId = activeNode.id;
-      const ports = nodePorts(activeNode);
-      ports.sort((a, b) => Math.hypot(a.x - pt.x, a.y - pt.y) - Math.hypot(b.x - pt.x, b.y - pt.y));
-      const nearest = ports[0];
-      if (nearest) {
+      const snapRes = closestPerimeterPoint(activeNode, pt);
+      if (snapRes) {
         if (edgeEndpointDrag.endKind === 'source') {
           ed.source = activeNode.id;
-          ed.sourcePort = nearest.k;
+          ed.sourcePort = 'auto';
+          ed.sourceAnchor = snapRes.anchor;
         } else {
           ed.target = activeNode.id;
-          ed.targetPort = nearest.k;
+          ed.targetPort = 'auto';
+          ed.targetAnchor = snapRes.anchor;
         }
         didMove = true;
         render();
@@ -3489,10 +3590,10 @@
       return;
     }
     if (wireDrag) {
-      const { fromId, fromPort, hoverTargetId, hoverPort } = wireDrag;
+      const { fromId, fromPort, hoverTargetId, hoverPort, hoverAnchor } = wireDrag;
       wireDrag = null;
       if (hoverTargetId && hoverTargetId !== fromId) {
-        finishConnection(fromId, hoverTargetId, false, fromPort || 'auto', hoverPort || 'auto');
+        finishConnection(fromId, hoverTargetId, false, fromPort || 'auto', hoverPort || 'auto', null, hoverAnchor || null);
       } else {
         render();
       }
@@ -3600,13 +3701,13 @@
     render();
   });
 
-  function finishConnection(sourceId, targetId, exitConnectMode, sourcePort = 'auto', targetPort = 'auto') {
+  function finishConnection(sourceId, targetId, exitConnectMode, sourcePort = 'auto', targetPort = 'auto', sourceAnchor = null, targetAnchor = null) {
     if (!sourceId || !targetId || sourceId === targetId) return;
     const preset = COLOR_PRESETS[state.theme] || COLOR_PRESETS.p1;
     commit(() => {
       state.edges.push({
         id: uid('e'), source: sourceId, target: targetId,
-        sourcePort, targetPort, midOffset: 0,
+        sourcePort, targetPort, sourceAnchor, targetAnchor, midOffset: 0,
         label: '', routing: 'orthogonal', style: 'solid', arrow: 'end', color: preset.edge, width: 3
       });
     }, t('toastNewEdge'));
@@ -4500,6 +4601,14 @@
             <div class="field"><label>${esc(dict.textColorLabel)}</label><input type="color" id="pTextColor" value="${n.textColor}" ${effLocked ? 'disabled' : ''}></div>
             <div class="field"><label>${esc(dict.fontSizeLabel)}</label><input type="number" id="pFont" min="10" max="40" value="${n.fontSize}" ${effLocked ? 'disabled' : ''}></div>
           </div>
+          <div class="field" style="margin-top:8px">
+            <label>${lang() === 'en' ? 'Text Vertical Align' : '文字垂直對齊'}</label>
+            <div class="row" style="grid-template-columns:1fr 1fr 1fr;gap:5px">
+              <button type="button" class="mini-icon-btn p-valign" data-va="top" ${effLocked ? 'disabled' : ''} style="${(n.vAlign || 'middle') === 'top' ? 'border-color:#34d399;background:rgba(16,185,129,.18);color:#fff' : ''}">${lang() === 'en' ? 'Top' : '靠上'}</button>
+              <button type="button" class="mini-icon-btn p-valign" data-va="middle" ${effLocked ? 'disabled' : ''} style="${(n.vAlign || 'middle') === 'middle' ? 'border-color:#34d399;background:rgba(16,185,129,.18);color:#fff' : ''}">${lang() === 'en' ? 'Middle' : '置中'}</button>
+              <button type="button" class="mini-icon-btn p-valign" data-va="bottom" ${effLocked ? 'disabled' : ''} style="${(n.vAlign || 'middle') === 'bottom' ? 'border-color:#34d399;background:rgba(16,185,129,.18);color:#fff' : ''}">${lang() === 'en' ? 'Bottom' : '靠下'}</button>
+            </div>
+          </div>
         </div>
         ${adv.html}`;
 
@@ -4509,6 +4618,9 @@
       bindColorInputClean('#pFill', '#pFillText', () => n.fill, (v, rec) => updateNode(n.id, 'fill', v, rec));
       bindColorInputClean('#pTextColor', null, () => n.textColor, (v, rec) => updateNode(n.id, 'textColor', v, rec));
       $('#pFont').onchange = e => updateNode(n.id, 'fontSize', +e.target.value);
+      inspector.querySelectorAll('.p-valign').forEach(btn => {
+        btn.onclick = () => updateNode(n.id, 'vAlign', btn.dataset.va);
+      });
       $('#pLevel').onchange = e => {
         const old = n.level;
         snapshot();
@@ -4642,6 +4754,8 @@
           commit(() => {
             e.sourcePort = 'auto';
             e.targetPort = 'auto';
+            e.sourceAnchor = null;
+            e.targetAnchor = null;
             e.midOffset = 0;
           }, t('toastWaypointReset'));
         };
@@ -5015,6 +5129,8 @@
       routing: ['orthogonal', 'curve', 'straight'].includes(e.routing) ? e.routing : 'curve',
       sourcePort: ['auto', 't', 'r', 'b', 'l'].includes(e.sourcePort) ? e.sourcePort : 'auto',
       targetPort: ['auto', 't', 'r', 'b', 'l'].includes(e.targetPort) ? e.targetPort : 'auto',
+      sourceAnchor: e.sourceAnchor && typeof e.sourceAnchor.nx === 'number' ? { nx: e.sourceAnchor.nx, ny: e.sourceAnchor.ny } : null,
+      targetAnchor: e.targetAnchor && typeof e.targetAnchor.nx === 'number' ? { nx: e.targetAnchor.nx, ny: e.targetAnchor.ny } : null,
       midOffset: Number(e.midOffset || 0)
     }));
 
@@ -5063,7 +5179,31 @@
   }
 
   bindCollapse('#shapesCollapseBtn', '#shapesCollapseBody');
+  bindCollapse('#emojiCollapseBtn', '#emojiCollapseBody');
   bindCollapse('#toolsCollapseBtn', '#toolsCollapseBody');
+  $$('.em-pick').forEach(btn => {
+    btn.onclick = () => {
+      const em = btn.dataset.em;
+      const item = {
+        id: uid('t'),
+        text: em,
+        x: 110,
+        y: 70 + titleOffset(),
+        w: 56,
+        h: 56,
+        angle: 0,
+        fontSize: 34,
+        color: '#f3f4f6',
+        bgColor: 'transparent',
+        transparentBg: true,
+        locked: false
+      };
+      commit(() => {
+        state.texts.push(item);
+        setSingleSelection('text', item.id);
+      }, t('toastTextAdded'));
+    };
+  });
   bindCollapse('#themeCollapseBtn', '#themeCollapseBody');
 
   $('#shapeSearchInput').addEventListener('input', ev => {
