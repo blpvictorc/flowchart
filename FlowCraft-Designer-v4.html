@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FlowCraft 智能流程圖設計器</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23caff34'/%3E%3Cpath d='M18 18h28v9H28v7h16v9H28v13H18z' fill='%2313211c'/%3E%3C/svg%3E">
+  <style>
+    :root{--bg:#f3f5f4;--panel:#fff;--ink:#17231f;--muted:#66736e;--line:#dce3df;--lime:#caff34;--dark:#13211c;--blue:#5475e8;--purple:#8b5ce6;--teal:#17a88b;--danger:#d94b55;--shadow:0 14px 36px rgba(24,44,35,.10)}
+    *{box-sizing:border-box} html,body{height:100%;margin:0;font-family:Inter,"Segoe UI",Arial,"Noto Sans HK",sans-serif;color:var(--ink);background:var(--bg);overflow:hidden}
+    button,input,select{font:inherit} button{cursor:pointer}
+    .app{height:100%;display:grid;grid-template-rows:64px 1fr}
+    header{height:64px;background:var(--dark);color:#fff;display:flex;align-items:center;padding:0 18px;gap:16px;box-shadow:0 3px 12px rgba(0,0,0,.15);z-index:20}
+    .brand{display:flex;align-items:center;gap:10px;min-width:225px}.logo{width:36px;height:36px;border-radius:11px;background:var(--lime);display:grid;place-items:center;color:var(--dark);font-weight:900}.brand strong{font-size:16px;letter-spacing:.2px}.brand small{display:block;color:#a9b8b1;font-size:11px;margin-top:2px}
+    .top-actions{display:flex;align-items:center;gap:7px;flex:1}.top-spacer{flex:1}.btn{border:1px solid #34463f;background:#1d2e27;color:#fff;border-radius:9px;height:36px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:13px;white-space:nowrap}.btn:hover{border-color:#70857c;background:#283b33}.btn.primary{background:var(--lime);border-color:var(--lime);color:#162219;font-weight:700}.btn.ghost{padding:0 10px}.btn:disabled{opacity:.38;cursor:not-allowed}.icon{font-size:17px;line-height:1}
+    main{min-height:0;display:grid;grid-template-columns:228px minmax(480px,1fr) 286px;gap:1px;background:var(--line)}
+    aside{background:var(--panel);min-height:0;overflow:auto}.sidebar{padding:16px}.inspector{padding:16px}
+    .section{padding-bottom:18px;margin-bottom:16px;border-bottom:1px solid #e8ecea}.section:last-child{border:0}.section-title{font-size:11px;line-height:1;text-transform:uppercase;letter-spacing:1.15px;color:#73817b;font-weight:800;margin:0 0 12px}
+    .shape-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.shape-btn{height:68px;border:1px solid #dfe5e2;background:#f8faf9;border-radius:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#30423a;font-size:11px}.shape-btn:hover{border-color:#95ad9f;background:#fff;box-shadow:0 6px 18px rgba(24,44,35,.08)}.shape-icon{width:38px;height:22px;border:2px solid #40544a;background:#fff}.shape-icon.rounded{border-radius:7px}.shape-icon.pill{border-radius:20px}.shape-icon.ellipse{border-radius:50%}.shape-icon.diamond{transform:rotate(45deg);width:23px;height:23px}.shape-icon.note{clip-path:polygon(0 0,75% 0,100% 30%,100% 100%,0 100%)}
+    .tool-list{display:grid;gap:7px}.tool-btn{width:100%;height:39px;border:1px solid #dfe5e2;background:#fff;border-radius:9px;text-align:left;padding:0 11px;color:#30423a;display:flex;align-items:center;gap:9px;font-size:13px}.tool-btn:hover,.tool-btn.active{border-color:#92ad9e;background:#f3fbe4}.tool-btn.active{box-shadow:inset 3px 0 var(--lime);font-weight:700}.mini-key{margin-left:auto;border:1px solid #d8dfdc;border-bottom-width:2px;border-radius:5px;padding:1px 5px;font-size:10px;color:#7b8782;background:#fff}
+    .setting{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#51605a;margin:10px 0}.switch{position:relative;width:36px;height:20px;background:#cbd4d0;border-radius:20px;transition:.2s}.switch:after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:.2s}.switch.on{background:#2f8e71}.switch.on:after{left:19px}
+    .workspace{position:relative;min-width:0;min-height:0;background:#eef1ef;overflow:hidden}.canvas-wrap{position:absolute;inset:0;overflow:auto;padding:26px}.canvas-stage{position:relative;width:1400px;height:800px;margin:auto}.canvas-shell{position:absolute;left:0;top:0;width:1400px;height:800px;background:#fff;border-radius:16px;box-shadow:var(--shadow);overflow:hidden;border:1px solid #dce3df}.canvas-shell.connecting{cursor:crosshair}.zoom-bar{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);height:40px;background:rgba(19,33,28,.92);border-radius:12px;display:flex;align-items:center;gap:8px;padding:0 8px;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.2);z-index:12}.zoom-bar button{width:27px;height:27px;border:0;border-radius:7px;background:transparent;color:#fff;font-size:18px}.zoom-bar button:hover{background:#3a4a44}.zoom-label{font-size:12px;width:48px;text-align:center}.status{position:absolute;left:18px;bottom:18px;border-radius:10px;background:#fff;border:1px solid #dce3df;padding:9px 11px;font-size:11px;color:#586660;box-shadow:0 6px 18px rgba(20,40,32,.08);z-index:10}.status b{color:#22372e}.toast{position:absolute;top:18px;left:50%;transform:translate(-50%,-12px);background:#14251e;color:#fff;padding:10px 15px;border-radius:10px;font-size:12px;opacity:0;pointer-events:none;transition:.25s;z-index:30}.toast.show{opacity:1;transform:translate(-50%,0)}
+    svg{width:100%;height:100%;display:block;user-select:none;touch-action:none}.level-band{transition:.16s}.level-band.hover{stroke:#234f3b;stroke-width:3;filter:url(#bandShadow)}.level-label{font-size:12px;font-weight:800;letter-spacing:1.2px;cursor:text}.node{cursor:grab}.node.dragging{cursor:grabbing}.node .outline{transition:filter .15s,stroke-width .15s}.node:hover .outline{filter:drop-shadow(0 5px 8px rgba(20,40,32,.15))}.node.selected .outline{stroke:#152d23!important;stroke-width:3!important;filter:drop-shadow(0 6px 10px rgba(20,40,32,.2))}.node-text{font-weight:700;pointer-events:none}.port{fill:#fff;stroke:#1b6b50;stroke-width:2;opacity:0;transition:.12s;cursor:crosshair}.node:hover .port,.node.selected .port,.connecting .port{opacity:1}.edge-hit{fill:none;stroke:transparent;stroke-width:18;cursor:pointer}.edge-line{fill:none;stroke-linecap:round;stroke-linejoin:round}.edge.selected .edge-line{filter:drop-shadow(0 0 3px rgba(20,70,52,.55));stroke-width:4!important}.edge-label-bg{fill:#fff;stroke:#dbe2df}.edge-label{font-size:12px;font-weight:700;fill:#34443d;pointer-events:none}.edge-delete{opacity:0;cursor:pointer}.edge:hover .edge-delete,.edge.selected .edge-delete{opacity:1}.snap-guide{stroke:#2eb78e;stroke-width:1.5;stroke-dasharray:5 5}.selection-chip{font-size:10px;font-weight:800;fill:#234c3d}
+    .empty-inspector{text-align:center;color:#73817b;padding:42px 8px}.empty-icon{width:56px;height:56px;border-radius:18px;background:#f1f4f2;margin:0 auto 14px;display:grid;place-items:center;font-size:23px}.empty-inspector b{display:block;color:#384942;font-size:14px;margin-bottom:6px}.empty-inspector p{font-size:12px;line-height:1.55;margin:0}
+    .field{margin-bottom:12px}.field label{display:block;font-size:11px;color:#66756f;font-weight:700;margin-bottom:6px}.field input[type=text],.field input[type=number],.field select,.field textarea{width:100%;border:1px solid #dbe2df;border-radius:8px;padding:8px 9px;color:#23332c;background:#fff;outline:none}.field textarea{height:66px;resize:vertical}.field input:focus,.field select:focus,.field textarea:focus{border-color:#77a18e;box-shadow:0 0 0 3px rgba(71,145,113,.10)}.row{display:grid;grid-template-columns:1fr 1fr;gap:9px}.color-row{display:grid;grid-template-columns:36px 1fr;gap:7px}.color-row input[type=color]{width:36px;height:36px;border:1px solid #dbe2df;border-radius:8px;padding:3px;background:#fff}.danger-btn{width:100%;height:38px;border:1px solid #f0cdd0;color:#bd3843;background:#fff7f7;border-radius:9px;font-weight:700}.danger-btn:hover:not(:disabled){background:#ffeded}.danger-btn:disabled{opacity:.45;cursor:not-allowed}.secondary-btn{width:100%;height:38px;border:1px solid #cfdad5;color:#2b463a;background:#f8faf9;border-radius:9px;font-weight:700;margin-bottom:8px}.help-card{background:#14251e;color:#dce7e2;border-radius:12px;padding:13px;font-size:11px;line-height:1.55}.help-card b{color:var(--lime)}
+    .modal{position:fixed;inset:0;background:rgba(9,19,15,.45);display:none;align-items:center;justify-content:center;z-index:100}.modal.show{display:flex}.dialog{width:min(560px,92vw);background:#fff;border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.3);padding:20px}.dialog h2{font-size:18px;margin:0 0 7px}.dialog p{color:#66756f;font-size:12px;margin:0 0 15px;line-height:1.5}.dialog textarea{width:100%;height:240px;border:1px solid #d8e0dc;border-radius:10px;padding:12px;font-family:ui-monospace,monospace;font-size:11px;resize:none}.dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}.dialog-actions button{height:36px;border-radius:8px;padding:0 14px;border:1px solid #d9e0dd;background:#fff}.dialog-actions .confirm{background:#173027;color:#fff;border-color:#173027}
+    @media(max-width:1050px){main{grid-template-columns:190px 1fr}.inspector{display:none}.brand{min-width:185px}.top-actions .hide-small{display:none}} 
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand"><div class="logo">F</div><div><strong>FlowCraft</strong><small>智能流程圖設計器</small></div></div>
+    <div class="top-actions">
+      <button class="btn ghost" id="undoBtn" title="復原 (Ctrl+Z)"><span class="icon">↶</span><span class="hide-small">復原</span></button>
+      <button class="btn ghost" id="redoBtn" title="重做 (Ctrl+Shift+Z)"><span class="icon">↷</span><span class="hide-small">重做</span></button>
+      <button class="btn ghost" id="disconnectBtn" title="取消所選連線"><span class="icon">⤫</span><span class="hide-small">取消連線</span></button>
+      <div class="top-spacer"></div>
+      <button class="btn" id="saveBtn">儲存</button>
+      <button class="btn" id="jsonBtn">JSON</button>
+      <button class="btn" id="svgBtn">SVG</button>
+      <button class="btn" id="pngBtn">PNG</button>
+      <button class="btn primary" id="addBtn">＋ 新增方塊</button>
+    </div>
+  </header>
+  <main>
+    <aside class="sidebar">
+      <div class="section"><div class="section-title">方塊形狀</div><div class="shape-grid">
+        <button class="shape-btn" data-shape="rounded"><span class="shape-icon rounded"></span>圓角方塊</button>
+        <button class="shape-btn" data-shape="rect"><span class="shape-icon"></span>方形</button>
+        <button class="shape-btn" data-shape="pill"><span class="shape-icon pill"></span>膠囊</button>
+        <button class="shape-btn" data-shape="ellipse"><span class="shape-icon ellipse"></span>橢圓</button>
+        <button class="shape-btn" data-shape="diamond"><span class="shape-icon diamond"></span>判斷</button>
+        <button class="shape-btn" data-shape="note"><span class="shape-icon note"></span>文件</button>
+      </div></div>
+      <div class="section"><div class="section-title">工具</div><div class="tool-list">
+        <button class="tool-btn" id="selectTool"><span>⌁</span> 選取及移動 <span class="mini-key">V</span></button>
+        <button class="tool-btn" id="connectTool"><span>↗</span> 手動連線 <span class="mini-key">C</span></button>
+        <button class="tool-btn" id="addLevelBtn"><span>＋</span> 新增 Level</button>
+        <button class="tool-btn" id="fitTool"><span>⊡</span> 顯示全圖 <span class="mini-key">F</span></button>
+        <button class="tool-btn" id="resetBtn"><span>◫</span> 載入 Sample 範例</button>
+        <button class="tool-btn" id="clearBtn" style="color:#b83c46;border-color:#efd3d6"><span>⌫</span> 清空所有</button>
+      </div></div>
+      <div class="section"><div class="section-title">智能輔助</div>
+        <div class="setting"><span>磁力吸附</span><button class="switch on" id="snapSwitch" aria-label="磁力吸附"></button></div>
+        <div class="setting"><span>自動識別 Level</span><button class="switch on" id="levelSwitch" aria-label="自動識別 Level"></button></div>
+        <div class="setting"><span>放入 Level 自動連線</span><button class="switch on" id="autoSwitch" aria-label="自動連線"></button></div>
+      </div>
+      <div class="help-card"><b>快速操作</b><br>可隨時新增 Level；選取 Level 後可在右側安全刪除。拖入另一層會自動找最近的上一層方塊並連線。</div>
+    </aside>
+    <section class="workspace">
+      <div class="canvas-wrap" id="canvasWrap"><div class="canvas-stage" id="canvasStage"><div class="canvas-shell" id="canvasShell"><svg id="canvas" viewBox="0 0 1400 800" xmlns="http://www.w3.org/2000/svg"></svg></div></div></div>
+      <div class="status" id="status"><b>就緒</b> · 拖拉方塊開始設計</div><div class="toast" id="toast"></div>
+      <div class="zoom-bar"><button id="zoomOut">−</button><span class="zoom-label" id="zoomLabel">100%</span><button id="zoomIn">＋</button><button id="zoomFit">⌗</button></div>
+    </section>
+    <aside class="inspector"><div class="section-title">屬性面板</div><div id="inspectorContent"></div></aside>
+  </main>
+</div>
+<input type="file" id="fileInput" accept="application/json,.json" hidden>
+<div class="modal" id="jsonModal"><div class="dialog"><h2>流程圖 JSON</h2><p>複製作備份，或貼上另一份 JSON 再匯入。</p><textarea id="jsonText"></textarea><div class="dialog-actions"><button id="downloadJson">下載檔案</button><button id="closeModal">取消</button><button class="confirm" id="importJson">匯入</button></div></div></div>
+<script>
+(() => {
+  'use strict';
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const NS='http://www.w3.org/2000/svg', W=1400, MIN_H=800, LEVEL_GAP=32, LEVEL_H=200;
+  const svg=$('#canvas'), shell=$('#canvasShell'), stage=$('#canvasStage'), wrap=$('#canvasWrap'), inspector=$('#inspectorContent');
+  const STORAGE_KEY='flowcraft-diagram-v2';
+  const LEVEL_PALETTE=[['#5475e8','#eef2ff'],['#8b5ce6','#f4efff'],['#17a88b','#ebfaf6'],['#e59635','#fff6e8'],['#e05d7b','#fff0f4'],['#3587bd','#edf7fd'],['#7a8b35','#f5f8e8'],['#bd5c35','#fff2ed']];
+  const uid = p => p + Math.random().toString(36).slice(2,8);
+  const clone = v => JSON.parse(JSON.stringify(v));
+  const blankState = () => ({
+    settings:{snap:true, levelDetect:true, autoConnect:true, grid:20},
+    levels:[
+      {id:'level1',name:'LEVEL 1',y:38,h:200,color:'#5475e8',soft:'#eef2ff'},
+      {id:'level2',name:'LEVEL 2',y:270,h:200,color:'#8b5ce6',soft:'#f4efff'},
+      {id:'level3',name:'LEVEL 3',y:502,h:250,color:'#17a88b',soft:'#ebfaf6'}
+    ],
+    nodes:[],
+    edges:[]
+  });
+  const sampleState = () => ({
+    settings:{snap:true, levelDetect:true, autoConnect:true, grid:20},
+    levels:[
+      {id:'level1',name:'LEVEL 1 · FORECAST',y:38,h:200,color:'#5475e8',soft:'#eef2ff'},
+      {id:'level2',name:'LEVEL 2 · ORDER',y:270,h:200,color:'#8b5ce6',soft:'#f4efff'},
+      {id:'level3',name:'LEVEL 3 · INSTRUCTION & CHECKING',y:502,h:250,color:'#17a88b',soft:'#ebfaf6'}
+    ],
+    nodes:[
+      {id:'nForecast',text:'Forecast',x:585,y:94,w:230,h:86,shape:'rounded',fill:'#5475e8',stroke:'#3d59b8',textColor:'#ffffff',fontSize:21,level:'level1'},
+      {id:'nOrder',text:'SO Order',x:585,y:326,w:230,h:86,shape:'rounded',fill:'#8b5ce6',stroke:'#6842bc',textColor:'#ffffff',fontSize:21,level:'level2'},
+      {id:'nSticker',text:'Sticker Instruction',x:365,y:574,w:270,h:92,shape:'note',fill:'#17a88b',stroke:'#0c806a',textColor:'#ffffff',fontSize:19,level:'level3'},
+      {id:'nChecking',text:'Checking',x:765,y:574,w:270,h:92,shape:'rounded',fill:'#17a88b',stroke:'#0c806a',textColor:'#ffffff',fontSize:19,level:'level3'}
+    ],
+    edges:[
+      {id:'e1',source:'nForecast',target:'nOrder',label:'Matching sticker info',style:'solid',arrow:'end',color:'#40534b',width:3},
+      {id:'e2',source:'nOrder',target:'nSticker',label:'Real time update',style:'solid',arrow:'end',color:'#40534b',width:3},
+      {id:'e3',source:'nOrder',target:'nChecking',label:'',style:'solid',arrow:'end',color:'#40534b',width:3}
+    ]
+  });
+  let state=blankState(), selected=null, mode='select', connectSource=null, zoom=1, canvasHeight=MIN_H, history=[], future=[], drag=null, guides=[], hoveredLevel=null, didMove=false;
+
+  function el(tag,attrs={},text){const e=document.createElementNS(NS,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));if(text!=null)e.textContent=text;return e}
+  function esc(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+  function snapshot(){history.push(JSON.stringify(state));if(history.length>80)history.shift();future=[];updateUndo()}
+  function commit(mut, msg){snapshot();mut();persist();render();if(msg)toast(msg)}
+  function undo(){if(!history.length)return;future.push(JSON.stringify(state));state=JSON.parse(history.pop());selected=null;persist();render();updateUndo();toast('已復原')}
+  function redo(){if(!future.length)return;history.push(JSON.stringify(state));state=JSON.parse(future.pop());selected=null;persist();render();updateUndo();toast('已重做')}
+  function updateUndo(){$('#undoBtn').disabled=!history.length;$('#redoBtn').disabled=!future.length}
+  function persist(){localStorage.setItem(STORAGE_KEY,JSON.stringify(state))}
+  function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._timer);t._timer=setTimeout(()=>t.classList.remove('show'),1800)}
+  function setStatus(main,sub=''){ $('#status').innerHTML=`<b>${esc(main)}</b>${sub?' · '+esc(sub):''}` }
+  function getNode(id){return state.nodes.find(n=>n.id===id)}
+  function getLevel(id){return state.levels.find(l=>l.id===id)}
+  function levelIndex(id){return state.levels.findIndex(l=>l.id===id)}
+  function renumberedLevelName(name,index){const m=String(name||'').match(/^LEVEL\s+\d+(.*)$/i);return m?`LEVEL ${index+1}${m[1]}`:String(name||`LEVEL ${index+1}`)}
+  function levelDisplayName(l,index){return /^LEVEL\s+\d+\b/i.test(l.name)?l.name:`LEVEL ${index+1} · ${l.name}`}
+  function reflowLevels(){let y=38;state.levels.forEach((l,i)=>{const oldY=+l.y||y;l.h=+l.h||LEVEL_H;l.y=y;l.name=renumberedLevelName(l.name,i);const dy=y-oldY;if(dy)state.nodes.filter(n=>n.level===l.id).forEach(n=>n.y=Math.max(y+40,n.y+dy));y+=l.h+LEVEL_GAP})}
+  function calculateCanvasHeight(){const levelBottom=state.levels.reduce((m,l)=>Math.max(m,(+l.y||0)+(+l.h||LEVEL_H)),0),nodeBottom=state.nodes.reduce((m,n)=>Math.max(m,(+n.y||0)+(+n.h||0)),0);return Math.max(MIN_H,Math.ceil((Math.max(levelBottom,nodeBottom)+48)/20)*20)}
+  function syncCanvasSize(){canvasHeight=calculateCanvasHeight();svg.setAttribute('viewBox',`0 0 ${W} ${canvasHeight}`);svg.setAttribute('width',W);svg.setAttribute('height',canvasHeight);shell.style.width=W+'px';shell.style.height=canvasHeight+'px';stage.style.width=(W*zoom)+'px';stage.style.height=(canvasHeight*zoom)+'px'}
+  function nodeCenter(n){return{x:n.x+n.w/2,y:n.y+n.h/2}}
+  function shapeElement(n){
+    const common={class:'outline',fill:n.fill,stroke:n.stroke,'stroke-width':2};
+    if(n.shape==='ellipse')return el('ellipse',{...common,cx:n.x+n.w/2,cy:n.y+n.h/2,rx:n.w/2,ry:n.h/2});
+    if(n.shape==='diamond'){const cx=n.x+n.w/2,cy=n.y+n.h/2;return el('polygon',{...common,points:`${cx},${n.y} ${n.x+n.w},${cy} ${cx},${n.y+n.h} ${n.x},${cy}`})}
+    if(n.shape==='note'){const f=22;return el('path',{...common,d:`M${n.x},${n.y} H${n.x+n.w-f} L${n.x+n.w},${n.y+f} V${n.y+n.h} H${n.x} Z M${n.x+n.w-f},${n.y} V${n.y+f} H${n.x+n.w}`})}
+    let rx=n.shape==='pill'?n.h/2:n.shape==='rounded'?14:2;return el('rect',{...common,x:n.x,y:n.y,width:n.w,height:n.h,rx});
+  }
+  function textLines(text,max=24){const words=String(text).split(/\s+/), lines=[];let line='';for(const w of words){if((line+' '+w).trim().length>max&&line){lines.push(line);line=w}else line=(line+' '+w).trim()}if(line)lines.push(line);return lines.slice(0,3)}
+  function nodePorts(n){return [{k:'t',x:n.x+n.w/2,y:n.y},{k:'r',x:n.x+n.w,y:n.y+n.h/2},{k:'b',x:n.x+n.w/2,y:n.y+n.h},{k:'l',x:n.x,y:n.y+n.h/2}]}
+  function boundaryPoint(n,toward){const c=nodeCenter(n),dx=toward.x-c.x,dy=toward.y-c.y;if(Math.abs(dx/(n.w||1))>Math.abs(dy/(n.h||1)))return{x:dx>0?n.x+n.w:n.x,y:c.y};return{x:c.x,y:dy>0?n.y+n.h:n.y}}
+  function edgePath(e){const a=getNode(e.source),b=getNode(e.target);if(!a||!b)return null;const ac=nodeCenter(a),bc=nodeCenter(b),p1=boundaryPoint(a,bc),p2=boundaryPoint(b,ac);const vertical=Math.abs(bc.y-ac.y)>=Math.abs(bc.x-ac.x);let d,mid;
+    if(vertical){const my=(p1.y+p2.y)/2;d=`M${p1.x},${p1.y} C${p1.x},${my} ${p2.x},${my} ${p2.x},${p2.y}`;mid={x:(p1.x+p2.x)/2,y:my}}
+    else{const mx=(p1.x+p2.x)/2;d=`M${p1.x},${p1.y} C${mx},${p1.y} ${mx},${p2.y} ${p2.x},${p2.y}`;mid={x:mx,y:(p1.y+p2.y)/2}}
+    return{d,mid};
+  }
+  function render(){
+    syncCanvasSize();
+    svg.innerHTML='';
+    const defs=el('defs');
+    const pat=el('pattern',{id:'grid',width:20,height:20,patternUnits:'userSpaceOnUse'});pat.append(el('path',{d:'M20 0 L0 0 0 20',fill:'none',stroke:'#e9eeeb','stroke-width':1}));defs.append(pat);
+    const filter=el('filter',{id:'bandShadow',x:'-20%',y:'-20%',width:'140%',height:'140%'});filter.innerHTML='<feDropShadow dx="0" dy="4" stdDeviation="5" flood-opacity=".14"/>';defs.append(filter);
+    state.edges.forEach((edge,i)=>{
+      [['arrowEnd','auto'],['arrowStart','auto-start-reverse']].forEach(([prefix,orient])=>{const m=el('marker',{id:`${prefix}-${i}`,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:12,markerHeight:12,markerUnits:'userSpaceOnUse',orient});m.append(el('path',{d:'M 0 0 L 10 5 L 0 10 z',fill:edge.color}));defs.append(m)})
+    });svg.append(defs);
+    svg.append(el('rect',{x:0,y:0,width:W,height:canvasHeight,fill:'#f7f9f8'}));svg.append(el('rect',{x:0,y:0,width:W,height:canvasHeight,fill:'url(#grid)',opacity:.72}));
+    state.levels.forEach((l,i)=>{const g=el('g',{'data-level':l.id,'data-level-number':i+1});const r=el('rect',{class:'level-band'+(hoveredLevel===l.id?' hover':''),x:30,y:l.y,width:1340,height:l.h,rx:16,fill:l.soft,stroke:l.color,'stroke-opacity':.35,'stroke-width':1.5});g.append(r);g.append(el('rect',{x:30,y:l.y,width:8,height:l.h,rx:4,fill:l.color}));const label=el('text',{class:'level-label',x:56,y:l.y+27,fill:l.color},levelDisplayName(l,i));label.append(el('title',{},'雙擊編輯 Level 名稱'));g.append(label);g.addEventListener('click',ev=>{ev.stopPropagation();selected={type:'level',id:l.id};renderInspector();render()});g.addEventListener('dblclick',ev=>{ev.stopPropagation();editLevelName(l.id)});svg.append(g)});
+    const eg=el('g',{class:'edges'});state.edges.forEach((edge,i)=>{const p=edgePath(edge);if(!p)return;const g=el('g',{class:'edge'+(selected?.type==='edge'&&selected.id===edge.id?' selected':''),'data-id':edge.id});const dash=edge.style==='dashed'?'9 7':edge.style==='dotted'?'2 7':'';const markers={};if(edge.arrow==='end'||edge.arrow==='both')markers['marker-end']=`url(#arrowEnd-${i})`;if(edge.arrow==='both')markers['marker-start']=`url(#arrowStart-${i})`;const hit=el('path',{class:'edge-hit',d:p.d,fill:'none',stroke:'transparent','stroke-width':18});const line=el('path',{class:'edge-line',d:p.d,fill:'none',stroke:edge.color,'stroke-width':edge.width||3,'stroke-linecap':'round','stroke-linejoin':'round','stroke-dasharray':dash,...markers});g.append(hit,line);
+      if(edge.label){const w=Math.max(92,edge.label.length*7.3+24);g.append(el('rect',{class:'edge-label-bg',x:p.mid.x-w/2,y:p.mid.y-15,width:w,height:30,rx:10}));g.append(el('text',{class:'edge-label',x:p.mid.x,y:p.mid.y+4,'text-anchor':'middle'},edge.label))}
+      const del=el('g',{class:'edge-delete',transform:`translate(${p.mid.x+8},${p.mid.y-27})`});del.append(el('circle',{r:11,fill:'#d94b55'}));del.append(el('text',{x:0,y:4,'text-anchor':'middle',fill:'#fff','font-size':15,'font-weight':800},'×'));del.addEventListener('pointerdown',ev=>{ev.stopPropagation();removeEdge(edge.id)});g.append(del);
+      g.addEventListener('pointerdown',ev=>{ev.stopPropagation();selected={type:'edge',id:edge.id};render();renderInspector()});eg.append(g)});svg.append(eg);
+    guides.forEach(g=>svg.append(el('line',{class:'snap-guide',x1:g.x1,y1:g.y1,x2:g.x2,y2:g.y2})));
+    const ng=el('g',{class:'nodes'});state.nodes.forEach(n=>{const g=el('g',{class:'node'+(selected?.type==='node'&&selected.id===n.id?' selected':'')+(drag?.id===n.id?' dragging':''),'data-id':n.id});g.append(shapeElement(n));
+      const lines=textLines(n.text,Math.max(10,Math.floor(n.w/(n.fontSize*.62))));const start=n.y+n.h/2-((lines.length-1)*n.fontSize*.58);lines.forEach((line,i)=>g.append(el('text',{class:'node-text',x:n.x+n.w/2,y:start+i*n.fontSize*1.15,'text-anchor':'middle','font-size':n.fontSize,fill:n.textColor},line)));
+      const level=getLevel(n.level);if(level){const chip=el('g',{class:'level-chip',transform:`translate(${n.x+10},${n.y-9})`});chip.append(el('rect',{x:0,y:0,width:55,height:18,rx:9,fill:'#fff',stroke:level.color}));chip.append(el('text',{class:'selection-chip',x:27.5,y:12,'text-anchor':'middle',fill:level.color},`L${levelIndex(level.id)+1}`));if(selected?.id===n.id)g.append(chip)}
+      nodePorts(n).forEach(p=>{const c=el('circle',{class:'port','data-port':p.k,cx:p.x,cy:p.y,r:6});c.addEventListener('pointerdown',ev=>{ev.stopPropagation();startConnection(n.id)});g.append(c)});
+      g.addEventListener('pointerdown',ev=>nodeDown(ev,n));g.addEventListener('dblclick',ev=>{ev.stopPropagation();const text=prompt('輸入方塊文字：',n.text);if(text!==null&&text!==n.text)commit(()=>n.text=text,'文字已更新')});ng.append(g)});svg.append(ng);
+    if(connectSource){const n=getNode(connectSource);if(n){const c=nodeCenter(n);svg.append(el('circle',{class:'connect-source-ring',cx:c.x,cy:c.y,r:10,fill:'none',stroke:'#caff34','stroke-width':4}))}}
+    renderInspector();updateUndo();updateToolUI();
+  }
+  function nodeDown(ev,n){
+    ev.stopPropagation();
+    if(mode==='connect'){ if(connectSource&&connectSource!==n.id)finishConnection(n.id);else startConnection(n.id);return }
+    selected={type:'node',id:n.id};didMove=false;const pt=svgPoint(ev);drag={id:n.id,startX:n.x,startY:n.y,px:pt.x,py:pt.y,before:JSON.stringify(state),oldLevel:n.level};n._drag=true;svg.setPointerCapture?.(ev.pointerId);render();setStatus('移動方塊','磁力吸附已啟用');
+  }
+  function svgPoint(ev){const r=svg.getBoundingClientRect();return{x:(ev.clientX-r.left)*W/r.width,y:(ev.clientY-r.top)*canvasHeight/r.height}}
+  function findLevelFor(n){const cy=n.y+n.h/2;return state.levels.find(l=>cy>=l.y&&cy<=l.y+l.h)}
+  function snapNode(n){guides=[];if(!state.settings.snap)return;const grid=state.settings.grid||20, threshold=8;let nx=Math.round(n.x/grid)*grid,ny=Math.round(n.y/grid)*grid;if(Math.abs(nx-n.x)<threshold)n.x=nx;if(Math.abs(ny-n.y)<threshold)n.y=ny;
+    const cx=n.x+n.w/2,cy=n.y+n.h/2;for(const o of state.nodes){if(o.id===n.id)continue;const oc=nodeCenter(o);if(Math.abs(cx-oc.x)<10){n.x=oc.x-n.w/2;guides.push({x1:oc.x,y1:40,x2:oc.x,y2:canvasHeight-40})}if(Math.abs(cy-oc.y)<10){n.y=oc.y-n.h/2;guides.push({x1:30,y1:oc.y,x2:1370,y2:oc.y})}}
+  }
+  function autoConnectNode(n){if(!state.settings.autoConnect)return false;const idx=levelIndex(n.level);if(idx<=0)return false;const prev=state.levels[idx-1].id,candidates=state.nodes.filter(x=>x.level===prev&&x.id!==n.id);if(!candidates.length)return false;const c=nodeCenter(n);candidates.sort((a,b)=>Math.hypot(nodeCenter(a).x-c.x,nodeCenter(a).y-c.y)-Math.hypot(nodeCenter(b).x-c.x,nodeCenter(b).y-c.y));const parent=candidates[0];const exists=state.edges.some(e=>e.source===parent.id&&e.target===n.id);if(exists)return false;state.edges.push({id:uid('e'),source:parent.id,target:n.id,label:'',style:'solid',arrow:'end',color:'#40534b',width:3});return true}
+  window.addEventListener('pointermove',ev=>{if(!drag)return;const n=getNode(drag.id);if(!n)return;const p=svgPoint(ev);let x=drag.startX+(p.x-drag.px),y=drag.startY+(p.y-drag.py);n.x=Math.max(44,Math.min(W-n.w-34,x));n.y=Math.max(48,Math.min(canvasHeight-n.h-34,y));snapNode(n);didMove=true;const l=findLevelFor(n);hoveredLevel=l?.id||null;render()});
+  window.addEventListener('pointerup',()=>{if(!drag)return;const n=getNode(drag.id);const before=drag.before,old=drag.oldLevel;if(n&&didMove){const l=findLevelFor(n);if(state.settings.levelDetect&&l)n.level=l.id;const changed=n.level!==old;const connected=changed&&autoConnectNode(n);history.push(before);future=[];persist();toast(changed?(connected?'已識別新 Level 並自動連線':'已移至新 Level'):'位置已更新')}drag=null;guides=[];hoveredLevel=null;render();setStatus('就緒','拖拉方塊開始設計')});
+  function startConnection(id){connectSource=id;mode='connect';selected={type:'node',id};render();setStatus('連線模式','請選擇目標方塊')}
+  function finishConnection(target){if(!connectSource||connectSource===target)return;const exists=state.edges.some(e=>e.source===connectSource&&e.target===target);if(exists){toast('兩個方塊已經有連線')}else commit(()=>state.edges.push({id:uid('e'),source:connectSource,target,label:'',style:'solid',arrow:'end',color:'#40534b',width:3}),'連線已建立');connectSource=null;mode='select';render()}
+  function removeEdge(id){commit(()=>{state.edges=state.edges.filter(e=>e.id!==id);if(selected?.id===id)selected=null},'連線已取消')}
+  function disconnectSelected(){if(!selected)return;if(selected.type==='edge')return removeEdge(selected.id);if(selected.type==='node'){const n=state.edges.length;commit(()=>state.edges=state.edges.filter(e=>e.source!==selected.id&&e.target!==selected.id),n?'方塊連線已全部取消':'沒有可取消的連線')}}
+  function addNode(shape='rounded'){
+    if(!state.levels.length){addLevel();return}
+    const idx=selected?.type==='level'?levelIndex(selected.id):selected?.type==='node'?levelIndex(getNode(selected.id).level):0,l=state.levels[Math.max(0,idx)];const count=state.nodes.filter(n=>n.level===l.id).length;const n={id:uid('n'),text:'新流程',x:110+((count*250)%1050),y:l.y+70,w:220,h:82,shape,fill:l.color,stroke:shade(l.color,-22),textColor:'#ffffff',fontSize:18,level:l.id};commit(()=>{state.nodes.push(n);selected={type:'node',id:n.id}},'已新增方塊')
+  }
+  function addLevel(){
+    const index=state.levels.length,last=state.levels[index-1],colors=LEVEL_PALETTE[index%LEVEL_PALETTE.length],l={id:uid('level'),name:`LEVEL ${index+1}`,y:last?last.y+last.h+LEVEL_GAP:38,h:LEVEL_H,color:colors[0],soft:colors[1]};
+    snapshot();state.levels.push(l);selected={type:'level',id:l.id};persist();render();toast(`已新增 ${l.name}`);setTimeout(()=>wrap.scrollTo({top:Math.max(0,(l.y-36)*zoom),behavior:'smooth'}),50)
+  }
+  function deleteLevel(id){
+    const l=getLevel(id);if(!l)return;if(state.levels.length<=1){toast('至少要保留一個 Level');return}
+    const nodeIds=new Set(state.nodes.filter(n=>n.level===id).map(n=>n.id)),edgeCount=state.edges.filter(e=>nodeIds.has(e.source)||nodeIds.has(e.target)).length;
+    const detail=`此 Level 內有 ${nodeIds.size} 個方塊及 ${edgeCount} 條相關連線，刪除後會一併移除，避免留下孤立內容。`;
+    if(!confirm(`確定刪除「${levelDisplayName(l,levelIndex(id))}」？\n\n${detail}\n\n其餘 Level 會自動重新排列及編號；此操作可使用「復原」還原。`))return;
+    snapshot();state.nodes=state.nodes.filter(n=>!nodeIds.has(n.id));state.edges=state.edges.filter(e=>!nodeIds.has(e.source)&&!nodeIds.has(e.target));state.levels=state.levels.filter(x=>x.id!==id);const validNodes=new Set(state.nodes.map(n=>n.id));state.edges=state.edges.filter(e=>validNodes.has(e.source)&&validNodes.has(e.target));reflowLevels();selected=null;connectSource=null;drag=null;hoveredLevel=null;persist();render();fit();toast('Level、所屬方塊及相關連線已刪除')
+  }
+  function shade(hex,p){const n=parseInt(hex.slice(1),16),r=Math.max(0,Math.min(255,(n>>16)+p)),g=Math.max(0,Math.min(255,((n>>8)&255)+p)),b=Math.max(0,Math.min(255,(n&255)+p));return'#'+[r,g,b].map(x=>x.toString(16).padStart(2,'0')).join('')}
+  function deleteSelected(){if(!selected)return;if(selected.type==='edge')return removeEdge(selected.id);if(selected.type==='level')return deleteLevel(selected.id);if(selected.type==='node'){const id=selected.id;commit(()=>{state.nodes=state.nodes.filter(n=>n.id!==id);state.edges=state.edges.filter(e=>e.source!==id&&e.target!==id);selected=null},'方塊已刪除')}}
+  function updateNode(id,key,value){const n=getNode(id);if(!n)return;snapshot();n[key]=value;persist();render()}
+  function updateEdge(id,key,value){const e=state.edges.find(x=>x.id===id);if(!e)return;snapshot();e[key]=value;persist();render()}
+  function updateLevel(id,key,value){const l=getLevel(id);if(!l)return;snapshot();l[key]=value;if(key==='color'){l.soft=shade(value,160);state.nodes.filter(n=>n.level===id).forEach(n=>{n.fill=value;n.stroke=shade(value,-28)})}persist();render()}
+  function editLevelName(id){const l=getLevel(id);if(!l)return;const name=prompt('輸入 Level 名稱：',l.name);if(name!==null&&name.trim()&&name.trim()!==l.name)commit(()=>l.name=name.trim(),'Level 名稱已更新')}
+  function renderInspector(){
+    if(!selected){inspector.innerHTML='<div class="empty-inspector"><div class="empty-icon">✦</div><b>選取一個物件</b><p>按方塊、連線或 Level，即可調整文字、形狀、顏色及連線樣式。</p></div>';return}
+    if(selected.type==='node'){const n=getNode(selected.id);if(!n){selected=null;return renderInspector()}inspector.innerHTML=`
+      <div class="field"><label>顯示文字</label><textarea id="pText">${esc(n.text)}</textarea></div>
+      <div class="field"><label>形狀</label><select id="pShape"><option value="rounded">圓角方塊</option><option value="rect">方形</option><option value="pill">膠囊</option><option value="ellipse">橢圓</option><option value="diamond">判斷</option><option value="note">文件</option></select></div>
+      <div class="row"><div class="field"><label>填色</label><div class="color-row"><input type="color" id="pFill" value="${n.fill}"><input type="text" id="pFillText" value="${n.fill}"></div></div><div class="field"><label>邊框</label><div class="color-row"><input type="color" id="pStroke" value="${n.stroke}"><input type="text" id="pStrokeText" value="${n.stroke}"></div></div></div>
+      <div class="row"><div class="field"><label>文字顏色</label><input type="color" id="pTextColor" value="${n.textColor}"></div><div class="field"><label>字體大小</label><input type="number" id="pFont" min="10" max="40" value="${n.fontSize}"></div></div>
+      <div class="row"><div class="field"><label>寬度</label><input type="number" id="pWidth" min="100" max="500" value="${n.w}"></div><div class="field"><label>高度</label><input type="number" id="pHeight" min="50" max="250" value="${n.h}"></div></div>
+      <div class="field"><label>所屬 Level</label><select id="pLevel">${state.levels.map((l,i)=>`<option value="${l.id}">${esc(levelDisplayName(l,i))}</option>`).join('')}</select></div>
+      <button class="secondary-btn" id="pDisconnect">取消此方塊所有連線</button><button class="danger-btn" id="pDelete">刪除方塊</button>`;
+      $('#pShape').value=n.shape;$('#pLevel').value=n.level;
+      $('#pText').onchange=e=>updateNode(n.id,'text',e.target.value);$('#pShape').onchange=e=>updateNode(n.id,'shape',e.target.value);
+      bindColor('#pFill','#pFillText',v=>updateNode(n.id,'fill',v));bindColor('#pStroke','#pStrokeText',v=>updateNode(n.id,'stroke',v));
+      $('#pTextColor').oninput=e=>updateNode(n.id,'textColor',e.target.value);$('#pFont').onchange=e=>updateNode(n.id,'fontSize',+e.target.value);$('#pWidth').onchange=e=>updateNode(n.id,'w',+e.target.value);$('#pHeight').onchange=e=>updateNode(n.id,'h',+e.target.value);
+      $('#pLevel').onchange=e=>{const old=n.level;snapshot();n.level=e.target.value;autoConnectNode(n);persist();render();toast(old!==n.level?'Level 已更新並檢查自動連線':'Level 未改變')};$('#pDisconnect').onclick=disconnectSelected;$('#pDelete').onclick=deleteSelected;
+    } else if(selected.type==='edge'){const e=state.edges.find(x=>x.id===selected.id);if(!e){selected=null;return renderInspector()}inspector.innerHTML=`
+      <div class="field"><label>線上說明</label><input type="text" id="eLabel" value="${esc(e.label)}" placeholder="例如 Matching sticker info"></div>
+      <div class="field"><label>線條</label><select id="eStyle"><option value="solid">實線</option><option value="dashed">虛線</option><option value="dotted">點線</option></select></div>
+      <div class="field"><label>箭咀</label><select id="eArrow"><option value="end">單向 →</option><option value="both">雙向 ↔</option><option value="none">無箭咀</option></select></div>
+      <div class="row"><div class="field"><label>線色</label><input type="color" id="eColor" value="${e.color}"></div><div class="field"><label>粗幼</label><input type="number" id="eWidth" min="1" max="8" value="${e.width||3}"></div></div>
+      <button class="danger-btn" id="eDelete">取消這條連線</button>`;
+      $('#eStyle').value=e.style;$('#eArrow').value=e.arrow;$('#eLabel').onchange=x=>updateEdge(e.id,'label',x.target.value);$('#eStyle').onchange=x=>updateEdge(e.id,'style',x.target.value);$('#eArrow').onchange=x=>updateEdge(e.id,'arrow',x.target.value);$('#eColor').oninput=x=>updateEdge(e.id,'color',x.target.value);$('#eWidth').onchange=x=>updateEdge(e.id,'width',+x.target.value);$('#eDelete').onclick=()=>removeEdge(e.id);
+    } else {const l=getLevel(selected.id),idx=levelIndex(l.id),nodeCount=state.nodes.filter(n=>n.level===l.id).length,edgeCount=state.edges.filter(e=>{const a=getNode(e.source),b=getNode(e.target);return a?.level===l.id||b?.level===l.id}).length,only=state.levels.length<=1;inspector.innerHTML=`<div class="field"><label>目前編號</label><input type="text" value="LEVEL ${idx+1}" disabled></div><div class="field"><label>Level 名稱</label><input type="text" id="lName" value="${esc(l.name)}" placeholder="輸入 Level 名稱"></div><div class="field"><label>Level 主色</label><input type="color" id="lColor" value="${l.color}"></div><p style="font-size:11px;color:#6a7972;line-height:1.5">按一下 Level 標題或背景即可在此編輯；亦可直接雙擊畫布上的 Level 名稱。更改主色會同步套用至該層所有方塊。</p><button class="danger-btn" id="lDelete" ${only?'disabled':''}>${only?'至少保留一個 Level':`刪除此 Level（${nodeCount} 方塊／${edgeCount} 連線）`}</button>`;$('#lName').onchange=e=>{const value=e.target.value.trim();if(value)updateLevel(l.id,'name',value)};$('#lColor').onchange=e=>updateLevel(l.id,'color',e.target.value);$('#lDelete').onclick=()=>deleteLevel(l.id)}
+  }
+  function bindColor(picker,text,cb){const p=$(picker),t=$(text);p.oninput=e=>{t.value=e.target.value;cb(e.target.value)};t.onchange=e=>{if(/^#[0-9a-f]{6}$/i.test(e.target.value)){p.value=e.target.value;cb(e.target.value)}}}
+  function setMode(m){mode=m;connectSource=null;render();setStatus(m==='connect'?'連線模式':'選取模式',m==='connect'?'先選來源，再選目標':'拖拉方塊或選取物件')}
+  function updateToolUI(){$('#selectTool').classList.toggle('active',mode==='select');$('#connectTool').classList.toggle('active',mode==='connect');shell.classList.toggle('connecting',mode==='connect');$$('.switch').forEach(()=>{});$('#snapSwitch').classList.toggle('on',state.settings.snap);$('#levelSwitch').classList.toggle('on',state.settings.levelDetect);$('#autoSwitch').classList.toggle('on',state.settings.autoConnect)}
+  function setZoom(z){zoom=Math.max(.08,Math.min(1.5,z));shell.style.transform=`scale(${zoom})`;shell.style.transformOrigin='top left';stage.style.width=(W*zoom)+'px';stage.style.height=(canvasHeight*zoom)+'px';$('#zoomLabel').textContent=Math.round(zoom*100)+'%'}
+  function fit(){const a=wrap.clientWidth-52,b=wrap.clientHeight-52;setZoom(Math.min(a/W,b/canvasHeight,1));wrap.scrollTo({left:0,top:0,behavior:'smooth'})}
+  function prepareExportSVG(){
+    const c=svg.cloneNode(true);c.setAttribute('xmlns',NS);c.setAttribute('width',W);c.setAttribute('height',canvasHeight);c.setAttribute('viewBox',`0 0 ${W} ${canvasHeight}`);
+    c.querySelectorAll('.port,.edge-delete,.edge-hit,.snap-guide,.level-chip,.connect-source-ring,title').forEach(x=>x.remove());
+    c.querySelectorAll('.selected,.dragging,.hover').forEach(x=>{x.classList.remove('selected','dragging','hover')});
+    c.querySelectorAll('.edge-line').forEach(x=>{x.setAttribute('fill','none');x.setAttribute('stroke-linecap','round');x.setAttribute('stroke-linejoin','round')});
+    const style=el('style',{},`text{font-family:Inter,"Segoe UI",Arial,"Noto Sans HK",sans-serif}.level-label{font-size:12px;font-weight:800;letter-spacing:1.2px}.node-text{font-weight:700}.edge-label-bg{fill:#fff;stroke:#dbe2df;stroke-width:1}.edge-label{font-size:12px;font-weight:700;fill:#34443d}`);
+    const defs=c.querySelector('defs');defs?defs.prepend(style):c.prepend(style);return c
+  }
+  function exportSVG(){const xml='<?xml version="1.0" encoding="UTF-8"?>'+new XMLSerializer().serializeToString(prepareExportSVG());download(new Blob([xml],{type:'image/svg+xml;charset=utf-8'}),'flowchart.svg');toast('SVG 已匯出')}
+  async function exportPNG(){
+    try{if(document.fonts?.ready)await document.fonts.ready;const xml=new XMLSerializer().serializeToString(prepareExportSVG()),url=URL.createObjectURL(new Blob([xml],{type:'image/svg+xml;charset=utf-8'})),img=new Image();
+      img.onload=()=>{const exportScale=Math.min(2,16000/W,16000/canvasHeight),cv=document.createElement('canvas');cv.width=Math.round(W*exportScale);cv.height=Math.round(canvasHeight*exportScale);const ctx=cv.getContext('2d');ctx.fillStyle='#f7f9f8';ctx.fillRect(0,0,cv.width,cv.height);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.scale(exportScale,exportScale);ctx.drawImage(img,0,0,W,canvasHeight);URL.revokeObjectURL(url);cv.toBlob(b=>{if(!b)return toast('PNG 匯出失敗');download(b,'flowchart.png');toast('PNG 已匯出')},'image/png',1)};
+      img.onerror=()=>{URL.revokeObjectURL(url);toast('PNG 匯出失敗')};img.src=url
+    }catch(e){console.error(e);toast('PNG 匯出失敗')}
+  }
+  function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+  function openJson(){const m=$('#jsonModal');$('#jsonText').value=JSON.stringify(state,null,2);m.classList.add('show')}
+  function normalizeStateData(data){if(!data||!Array.isArray(data.nodes)||!Array.isArray(data.edges)||!Array.isArray(data.levels))throw Error('格式不正確');if(!data.levels.length)throw Error('至少需要一個 Level');data.settings={...blankState().settings,...(data.settings||{})};const levelIds=new Set(data.levels.map(l=>l.id));data.nodes=data.nodes.filter(n=>levelIds.has(n.level));const nodeIds=new Set(data.nodes.map(n=>n.id));data.edges=data.edges.filter(e=>nodeIds.has(e.source)&&nodeIds.has(e.target));return data}
+  function loadData(data){const normalized=normalizeStateData(data);snapshot();state=normalized;selected=null;connectSource=null;persist();render();fit();toast('流程圖已匯入')}
+  function clearAll(){if(!confirm('確定清空所有方塊、連線及 Level 名稱設定？此操作可使用「復原」還原。'))return;snapshot();state=blankState();selected=null;connectSource=null;mode='select';persist();render();fit();toast('已清空，現在是空白新圖')}
+  svg.addEventListener('pointerdown',ev=>{if(ev.target===svg||ev.target.tagName==='rect'&&!ev.target.closest('[data-level]')){selected=null;connectSource=null;render()}});
+  $$('.shape-btn').forEach(b=>b.onclick=()=>addNode(b.dataset.shape));$('#addBtn').onclick=()=>addNode();$('#addLevelBtn').onclick=addLevel;$('#undoBtn').onclick=undo;$('#redoBtn').onclick=redo;$('#disconnectBtn').onclick=disconnectSelected;$('#selectTool').onclick=()=>setMode('select');$('#connectTool').onclick=()=>setMode('connect');$('#fitTool').onclick=fit;$('#zoomFit').onclick=fit;$('#zoomIn').onclick=()=>setZoom(zoom+.1);$('#zoomOut').onclick=()=>setZoom(zoom-.1);
+  $('#snapSwitch').onclick=()=>{state.settings.snap=!state.settings.snap;persist();render()};$('#levelSwitch').onclick=()=>{state.settings.levelDetect=!state.settings.levelDetect;persist();render()};$('#autoSwitch').onclick=()=>{state.settings.autoConnect=!state.settings.autoConnect;persist();render()};
+  $('#resetBtn').onclick=()=>{if(confirm('載入 Sample 範例？目前未另存的變更會被取代，但可使用「復原」還原。')){snapshot();state=sampleState();selected=null;persist();render();fit();toast('Sample 範例已載入')}};$('#clearBtn').onclick=clearAll;
+  $('#saveBtn').onclick=()=>{persist();toast('已儲存到這個瀏覽器')};$('#jsonBtn').onclick=openJson;$('#svgBtn').onclick=exportSVG;$('#pngBtn').onclick=exportPNG;
+  $('#closeModal').onclick=()=>$('#jsonModal').classList.remove('show');$('#downloadJson').onclick=()=>download(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),'flowchart.json');$('#importJson').onclick=()=>{try{loadData(JSON.parse($('#jsonText').value));$('#jsonModal').classList.remove('show')}catch(e){alert('未能匯入：'+e.message)}};
+  window.addEventListener('keydown',e=>{const tag=e.target.tagName;if(['INPUT','TEXTAREA','SELECT'].includes(tag))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo()}else if(e.key==='Delete'||e.key==='Backspace')deleteSelected();else if(e.key.toLowerCase()==='c')setMode('connect');else if(e.key.toLowerCase()==='v')setMode('select');else if(e.key.toLowerCase()==='f')fit();else if(e.key==='Escape')setMode('select')});
+  try{const saved=localStorage.getItem(STORAGE_KEY);if(saved)state=normalizeStateData(JSON.parse(saved))}catch(e){state=blankState()}
+  render();setTimeout(fit,60);
+})();
+</script>
+</body>
+</html>
