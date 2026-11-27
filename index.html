@@ -1919,28 +1919,61 @@
     const ac = itemCenter(a), bc = itemCenter(b);
     const infoA = boundaryPortInfo(a, bc, edge?.sourcePort || 'auto', true, b);
     const infoB = boundaryPortInfo(b, ac, edge?.targetPort || 'auto', false, a);
-    const p1 = infoA.pt;
-    const p2 = infoB.pt;
-    const stub = 24;
+    const p1 = { ...infoA.pt };
+    const p2 = { ...infoB.pt };
+
+    // Only split port anchor when multiple edges share the exact same direction AND same port side
+    const sameSideEdges = edge ? state.edges.filter(e =>
+      e.source === edge.source &&
+      e.target === edge.target &&
+      (e.sourcePort || 'auto') === (edge.sourcePort || 'auto')
+    ) : [];
+    if (sameSideEdges.length > 1) {
+      const sPos = sameSideEdges.findIndex(e => e.id === edge.id);
+      const portShift = (sPos - (sameSideEdges.length - 1) / 2) * 16;
+      if (infoA.side === 't' || infoA.side === 'b') p1.x += portShift;
+      else p1.y += portShift;
+      if (infoB.side === 't' || infoB.side === 'b') p2.x += portShift;
+      else p2.y += portShift;
+    }
+
+    const stub = 26;
     const manualOffset = Number(edge?.midOffset || 0);
-    const totalOffset = spreadOffset + manualOffset;
     const dirVec = { t: { x: 0, y: -1 }, b: { x: 0, y: 1 }, l: { x: -1, y: 0 }, r: { x: 1, y: 0 } };
     const s1 = { x: p1.x + dirVec[infoA.side].x * stub, y: p1.y + dirVec[infoA.side].y * stub };
     const s2 = { x: p2.x + dirVec[infoB.side].x * stub, y: p2.y + dirVec[infoB.side].y * stub };
 
     const aIsVert = (infoA.side === 't' || infoA.side === 'b');
     const bIsVert = (infoB.side === 't' || infoB.side === 'b');
-    const obstacles = state.nodes.filter(n => n.id !== a.id && n.id !== b.id && !isNodeHiddenByCollapse(n));
+    const allObstacles = state.nodes.filter(n => !isNodeHiddenByCollapse(n));
+    const otherObstacles = allObstacles.filter(n => n.id !== a.id && n.id !== b.id);
 
+    // Strictly 90-degree L/Z junction when one port is horizontal and one is vertical
     if (aIsVert !== bIsVert) {
-      const corner = aIsVert
-        ? { x: s1.x + totalOffset, y: s2.y }
-        : { x: s2.x, y: s1.y + totalOffset };
-      return { pts: [p1, s1, corner, s2, p2], p1, p2, infoA, infoB };
+      if (aIsVert) {
+        const c1 = { x: s1.x, y: s2.y };
+        const pts1 = [p1, s1, c1, s2, p2];
+        if (manualOffset === 0 && !polylineHitsObstacles([s1, c1, s2], allObstacles)) {
+          return { pts: pts1, p1, p2, infoA, infoB };
+        }
+        const detourX = (infoB.side === 'l' ? Math.min(s1.x, s2.x) - 36 : Math.max(s1.x, s2.x) + 36) + manualOffset;
+        const ptsZ = [p1, s1, { x: detourX, y: s1.y }, { x: detourX, y: s2.y }, s2, p2];
+        return { pts: ptsZ, p1, p2, infoA, infoB };
+      } else {
+        const c1 = { x: s2.x, y: s1.y };
+        const pts1 = [p1, s1, c1, s2, p2];
+        if (manualOffset === 0 && !polylineHitsObstacles([s1, c1, s2], allObstacles)) {
+          return { pts: pts1, p1, p2, infoA, infoB };
+        }
+        const baseX = infoA.side === 'l' ? Math.min(s1.x, b.x - 28) : Math.max(s1.x, b.x + b.w + 28);
+        const detourX = baseX + manualOffset;
+        const ptsZ = [p1, s1, { x: detourX, y: s1.y }, { x: detourX, y: s2.y }, s2, p2];
+        return { pts: ptsZ, p1, p2, infoA, infoB };
+      }
     }
 
-    const midY = (s1.y + s2.y) / 2 + totalOffset;
-    const midX = (s1.x + s2.x) / 2 + totalOffset;
+    const midY = (s1.y + s2.y) / 2 + manualOffset;
+    const midX = (s1.x + s2.x) / 2 + manualOffset;
     const vFirstPts = [p1, s1, { x: s1.x, y: midY }, { x: s2.x, y: midY }, s2, p2];
     const hFirstPts = [p1, s1, { x: midX, y: s1.y }, { x: midX, y: s2.y }, s2, p2];
 
@@ -1948,23 +1981,32 @@
     const primaryPts = preferV ? vFirstPts : hFirstPts;
     const secondaryPts = preferV ? hFirstPts : vFirstPts;
 
-    if (manualOffset !== 0 || !polylineHitsObstacles(primaryPts, obstacles)) {
+    if (!polylineHitsObstacles(primaryPts.slice(1, -1), allObstacles)) {
       return { pts: primaryPts, p1, p2, infoA, infoB };
     }
-    if (!polylineHitsObstacles(secondaryPts, obstacles)) {
+    if (manualOffset === 0 && !polylineHitsObstacles(secondaryPts.slice(1, -1), allObstacles)) {
       return { pts: secondaryPts, p1, p2, infoA, infoB };
     }
 
-    for (const detour of [70, -70, 130, -130]) {
-      const doglegPts = preferV
-        ? [p1, s1, { x: Math.max(s1.x, s2.x) + detour + totalOffset, y: s1.y }, { x: Math.max(s1.x, s2.x) + detour + totalOffset, y: s2.y }, s2, p2]
-        : [p1, s1, { x: s1.x, y: Math.max(s1.y, s2.y) + detour + totalOffset }, { x: s2.x, y: Math.max(s1.y, s2.y) + detour + totalOffset }, s2, p2];
-      if (!polylineHitsObstacles(doglegPts, obstacles)) {
-        return { pts: doglegPts, p1, p2, infoA, infoB };
+    if (preferV) {
+      const leftSide = Math.min(a.x, b.x) - 34 + manualOffset;
+      const rightSide = Math.max(a.x + a.w, b.x + b.w) + 34 + manualOffset;
+      const sideX = (ac.x <= bc.x) ? leftSide : rightSide;
+      const detourPts = [p1, s1, { x: sideX, y: s1.y }, { x: sideX, y: s2.y }, s2, p2];
+      if (!polylineHitsObstacles(detourPts.slice(1, -1), otherObstacles)) {
+        return { pts: detourPts, p1, p2, infoA, infoB };
+      }
+    } else {
+      const topSide = Math.min(a.y, b.y) - 34 + manualOffset;
+      const botSide = Math.max(a.y + a.h, b.y + b.h) + 34 + manualOffset;
+      const sideY = (ac.y <= bc.y) ? topSide : botSide;
+      const detourPts = [p1, s1, { x: s1.x, y: sideY }, { x: s2.x, y: sideY }, s2, p2];
+      if (!polylineHitsObstacles(detourPts.slice(1, -1), otherObstacles)) {
+        return { pts: detourPts, p1, p2, infoA, infoB };
       }
     }
 
-    return { pts: primaryPts, p1, p2, infoA, infoB, fallbackCurve: true };
+    return { pts: primaryPts, p1, p2, infoA, infoB };
   }
 
   function buildOrthogonal(a, b, spreadOffset = 0, edge = null) {
@@ -1989,7 +2031,7 @@
     if (siblings.length <= 1) return 0;
     const pos = siblings.findIndex(e => e.id === edge.id);
     const centered = pos - (siblings.length - 1) / 2;
-    return centered * 38;
+    return centered * 24;
   }
 
   function edgePath(e) {
@@ -2611,14 +2653,30 @@
     if (wireDrag) {
       const srcNode = getNode(wireDrag.fromId);
       if (srcNode) {
-        const p1 = boundaryPoint(srcNode, { x: wireDrag.curX, y: wireDrag.curY });
-        const preview = buildCurve(p1, { x: wireDrag.curX, y: wireDrag.curY }, 0);
+        const p1 = wireDrag.fromPort && wireDrag.fromPort !== 'auto'
+          ? portPointByKey(srcNode, wireDrag.fromPort).pt
+          : boundaryPoint(srcNode, { x: wireDrag.curX, y: wireDrag.curY });
+        let endPt = { x: wireDrag.curX, y: wireDrag.curY };
+        if (wireDrag.hoverTargetId) {
+          const tgtNode = getNode(wireDrag.hoverTargetId);
+          if (tgtNode) {
+            const tgtPorts = nodePorts(tgtNode);
+            tgtPorts.sort((a, b) => Math.hypot(a.x - wireDrag.curX, a.y - wireDrag.curY) - Math.hypot(b.x - wireDrag.curX, b.y - wireDrag.curY));
+            if (tgtPorts[0]) {
+              endPt = { x: tgtPorts[0].x, y: tgtPorts[0].y };
+              wireDrag.hoverPort = tgtPorts[0].k;
+            }
+          }
+        } else {
+          wireDrag.hoverPort = 'auto';
+        }
+        const preview = buildCurve(p1, endPt, 0);
         svg.append(el('path', {
           class: 'preview-connection',
           d: preview.d, fill: 'none', stroke: '#17a88b',
           'stroke-width': 3, 'stroke-dasharray': '6 5', 'stroke-linecap': 'round'
         }));
-        svg.append(el('circle', { class: 'preview-connection', cx: wireDrag.curX, cy: wireDrag.curY, r: 5, fill: '#17a88b' }));
+        svg.append(el('circle', { class: 'preview-connection', cx: endPt.x, cy: endPt.y, r: 6.5, fill: '#caff34', stroke: '#13211c', 'stroke-width': 2 }));
       }
     }
 
@@ -2629,7 +2687,7 @@
       if (isNodeHiddenByCollapse(n)) return;
       const isSel = isSelected('node', n.id);
       const isTarget = wireDrag?.hoverTargetId === n.id;
-      const isPortHighlight = edgeEndpointDrag?.nodeId === n.id;
+      const isPortHighlight = edgeEndpointDrag?.nodeId === n.id || wireDrag?.hoverTargetId === n.id;
       const locked = isNodeEffectivelyLocked(n);
       const angle = Number(n.angle || 0);
       const c = itemCenter(n);
@@ -2693,7 +2751,23 @@
         g.append(portCircle);
       });
 
-      g.addEventListener('pointerdown', ev => itemPointerDown(ev, 'node', n));
+      g.addEventListener('pointerdown', ev => {
+        if (!ev.shiftKey && mode === 'select' && Number(n.angle || 0) === 0) {
+          const pt = svgPoint(ev);
+          const edgeMargin = 11;
+          const nearLeft = Math.abs(pt.x - n.x) <= edgeMargin && pt.y >= n.y && pt.y <= n.y + n.h;
+          const nearRight = Math.abs(pt.x - (n.x + n.w)) <= edgeMargin && pt.y >= n.y && pt.y <= n.y + n.h;
+          const nearTop = Math.abs(pt.y - n.y) <= edgeMargin && pt.x >= n.x && pt.x <= n.x + n.w;
+          const nearBottom = Math.abs(pt.y - (n.y + n.h)) <= edgeMargin && pt.x >= n.x && pt.x <= n.x + n.w;
+          const borderPort = nearTop ? 't' : nearRight ? 'r' : nearBottom ? 'b' : nearLeft ? 'l' : null;
+          if (borderPort) {
+            ev.stopPropagation();
+            beginWireDrag(n.id, ev, borderPort);
+            return;
+          }
+        }
+        itemPointerDown(ev, 'node', n);
+      });
       g.addEventListener('dblclick', ev => {
         ev.stopPropagation();
         if (locked) { toast(t('toastLockedBlocked')); return; }
@@ -3021,14 +3095,23 @@
     if (edgeEndpointDrag) {
       const pt = svgPoint(ev);
       const ed = state.edges.find(x => x.id === edgeEndpointDrag.id);
-      const node = getNode(edgeEndpointDrag.nodeId);
-      if (!ed || !node) return;
-      const ports = nodePorts(node);
+      if (!ed) return;
+      const otherNodeId = edgeEndpointDrag.endKind === 'source' ? ed.target : ed.source;
+      const hoverNode = findNodeAtPoint(pt, otherNodeId);
+      const activeNode = hoverNode || getNode(edgeEndpointDrag.nodeId);
+      if (!activeNode) return;
+      edgeEndpointDrag.nodeId = activeNode.id;
+      const ports = nodePorts(activeNode);
       ports.sort((a, b) => Math.hypot(a.x - pt.x, a.y - pt.y) - Math.hypot(b.x - pt.x, b.y - pt.y));
       const nearest = ports[0];
       if (nearest) {
-        if (edgeEndpointDrag.endKind === 'source') ed.sourcePort = nearest.k;
-        else ed.targetPort = nearest.k;
+        if (edgeEndpointDrag.endKind === 'source') {
+          ed.source = activeNode.id;
+          ed.sourcePort = nearest.k;
+        } else {
+          ed.target = activeNode.id;
+          ed.targetPort = nearest.k;
+        }
         didMove = true;
         render();
       }
@@ -3198,10 +3281,10 @@
       return;
     }
     if (wireDrag) {
-      const { fromId, fromPort, hoverTargetId } = wireDrag;
+      const { fromId, fromPort, hoverTargetId, hoverPort } = wireDrag;
       wireDrag = null;
       if (hoverTargetId && hoverTargetId !== fromId) {
-        finishConnection(fromId, hoverTargetId, false, fromPort || 'auto');
+        finishConnection(fromId, hoverTargetId, false, fromPort || 'auto', hoverPort || 'auto');
       } else {
         render();
       }
@@ -3309,13 +3392,13 @@
     render();
   });
 
-  function finishConnection(sourceId, targetId, exitConnectMode, sourcePort = 'auto') {
+  function finishConnection(sourceId, targetId, exitConnectMode, sourcePort = 'auto', targetPort = 'auto') {
     if (!sourceId || !targetId || sourceId === targetId) return;
     const preset = COLOR_PRESETS[state.theme] || COLOR_PRESETS.p1;
     commit(() => {
       state.edges.push({
         id: uid('e'), source: sourceId, target: targetId,
-        sourcePort, targetPort: 'auto', midOffset: 0,
+        sourcePort, targetPort, midOffset: 0,
         label: '', routing: 'orthogonal', style: 'solid', arrow: 'end', color: preset.edge, width: 3
       });
     }, t('toastNewEdge'));
