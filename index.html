@@ -379,6 +379,10 @@
       <button class="btn" id="loadFileBtn" type="button" data-i18n="loadFile">載入檔案</button>
       <button class="btn" id="saveBtn" type="button" data-i18n="save">儲存</button>
       <button class="btn" id="jsonBtn" type="button">JSON</button>
+      <div class="seg-group" id="exportBgGroup" title="Output Background / 匯出底色" style="height:34px">
+        <button class="seg-btn active" id="exportBgWhiteBtn" type="button">白底</button>
+        <button class="seg-btn" id="exportBgDarkBtn" type="button">深灰底</button>
+      </div>
       <button class="btn" id="svgBtn" type="button">SVG</button>
       <button class="btn" id="pngBtn" type="button">PNG</button>
       <button class="btn" id="pdfBtn" type="button">PDF</button>
@@ -1178,6 +1182,7 @@
   let connectSource = null;
   let wireDrag = null;
   let zoom = 1;
+  let exportBg = 'white'; // 'white' | 'dark'
   let canvasW = 1400;
   let canvasH = 800;
   let history = [];
@@ -1398,6 +1403,12 @@
     $('#downloadJson').textContent = dict.downloadJsonBtn;
     $('#closeModal').textContent = dict.closeModalBtn;
     $('#importJson').textContent = dict.importJsonBtn;
+    if ($('#exportBgWhiteBtn') && $('#exportBgDarkBtn')) {
+      $('#exportBgWhiteBtn').textContent = lang() === 'en' ? 'White' : '白底';
+      $('#exportBgDarkBtn').textContent = lang() === 'en' ? 'Dark' : '深灰底';
+      $('#exportBgWhiteBtn').classList.toggle('active', exportBg === 'white');
+      $('#exportBgDarkBtn').classList.toggle('active', exportBg === 'dark');
+    }
   }
 
   function renderShapeLibrary() {
@@ -2551,6 +2562,10 @@
     softCardShadow.innerHTML = '<feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0f241c" flood-opacity=".10"/>';
     defs.append(softCardShadow);
 
+    const edgeGlow = el('filter', { id: 'edgeGlow', x: '-35%', y: '-35%', width: '170%', height: '170%' });
+    edgeGlow.innerHTML = '<feGaussianBlur stdDeviation="3.5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>';
+    defs.append(edgeGlow);
+
     state.nodes.forEach((n, idx) => {
       const grad = el('linearGradient', { id: `luxGrad-${idx}`, x1: '0%', y1: '0%', x2: '100%', y2: '100%' });
       const baseHex = n.fill || preset.stops[0];
@@ -2728,11 +2743,14 @@
       if (edge.arrow === 'both') markers['marker-start'] = `url(#arrowStart-${i})`;
 
       const hit = el('path', { class: 'edge-hit', d: p.d, fill: 'none', stroke: 'transparent', 'stroke-width': 18 });
-      const line = el('path', {
+      const useEdgeGlow = edge.glow !== false;
+      const lineAttrs = {
         class: 'edge-line', d: p.d, fill: 'none', stroke: edge.color,
         'stroke-width': edge.width || 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
         'stroke-dasharray': dash, ...markers
-      });
+      };
+      if (useEdgeGlow) lineAttrs.filter = 'url(#edgeGlow)';
+      const line = el('path', lineAttrs);
       g.append(hit, line);
 
       if (edge.label) {
@@ -3130,6 +3148,7 @@
     bar.innerHTML = `
       <button type="button" id="efbLabelBtn">${lblText}</button>
       ${colors.map(c => `<button type="button" class="dot efb-col" data-c="${c}" style="background:${c}"></button>`).join('')}
+      <button type="button" id="efbGlowBtn" title="Glow" style="${edge.glow !== false ? 'border-color:#34d399;color:#34d399' : ''}">✦</button>
       <button type="button" id="efbRouteBtn" title="Switch Routing">${routeText}</button>
       <button type="button" id="efbRevBtn" title="Reverse">⇄</button>
       <button type="button" id="efbDelBtn" style="color:#ff8b94" title="Delete">✕</button>
@@ -3146,6 +3165,9 @@
     bar.querySelectorAll('.efb-col').forEach(b => {
       b.onclick = () => updateEdge(edge.id, 'color', b.dataset.c);
     });
+    bar.querySelector('#efbGlowBtn').onclick = () => {
+      updateEdge(edge.id, 'glow', edge.glow === false);
+    };
     bar.querySelector('#efbRouteBtn').onclick = () => {
       const order = ['orthogonal', 'curve', 'straight'];
       const next = order[(order.indexOf(edge.routing || 'curve') + 1) % order.length];
@@ -4810,6 +4832,7 @@
             </div>
             <div class="field"><label>${esc(dict.edgeOffsetLabel)}</label><input type="number" id="eMidOffset" step="5" value="${Number(e.midOffset || 0)}"></div>
           </div>
+          <label class="check-row" style="margin-top:6px"><input type="checkbox" id="eGlow" ${e.glow !== false ? 'checked' : ''}> ${lang() === 'en' ? 'Connector Glow Effect' : '連線發光效果'}</label>
         </div>
         ${adv.html}`;
       $('#eRouting').value = e.routing || 'curve';
@@ -4828,6 +4851,7 @@
       $('#eTgtPort').onchange = x => updateEdge(e.id, 'targetPort', x.target.value);
       $('#eArrow').onchange = x => updateEdge(e.id, 'arrow', x.target.value);
       $('#eMidOffset').onchange = x => updateEdge(e.id, 'midOffset', Math.round(+x.target.value || 0));
+      $('#eGlow').onchange = x => updateEdge(e.id, 'glow', x.target.checked);
       adv.bind();
       return;
     }
@@ -4938,10 +4962,16 @@
     cloneSvg.querySelectorAll(
       '.port,.edge-bend-handle,.edge-seg-hit,.resize-handle,.rotate-controls,.quick-add-controls,.level-drag-handle,.level-resize-handle,.lock-badge,.preview-connection,.marquee-rect,.selection-outline,.edge-delete,.edge-hit,.snap-guide,.level-chip,.connect-source-ring,.bg-grid,title'
     ).forEach(x => x.remove());
+    const isDarkOut = exportBg === 'dark';
     const bgBase = cloneSvg.querySelector('.bg-base');
-    if (bgBase) bgBase.setAttribute('fill', '#ffffff');
-    cloneSvg.querySelectorAll('.level-band').forEach(b => b.setAttribute('fill-opacity', '1'));
-    cloneSvg.querySelectorAll('.diagram-title-text').forEach(tNode => tNode.setAttribute('fill', '#16241e'));
+    if (bgBase) bgBase.setAttribute('fill', isDarkOut ? '#232834' : '#ffffff');
+    if (!isDarkOut) {
+      cloneSvg.querySelectorAll('.level-band').forEach(b => b.setAttribute('fill-opacity', '1'));
+      cloneSvg.querySelectorAll('.diagram-title-text').forEach(tNode => tNode.setAttribute('fill', '#16241e'));
+    } else {
+      cloneSvg.querySelectorAll('.level-band').forEach(b => b.setAttribute('fill-opacity', '0.16'));
+      cloneSvg.querySelectorAll('.diagram-title-text').forEach(tNode => tNode.setAttribute('fill', '#f8fafc'));
+    }
     cloneSvg.querySelectorAll('.selected,.dragging,.hover,.connect-target,.selected-band,.locked').forEach(x => x.classList.remove('selected', 'dragging', 'hover', 'connect-target', 'selected-band', 'locked'));
     cloneSvg.querySelectorAll('.free-text-box,.image-frame').forEach(x => x.setAttribute('stroke', 'none'));
     const style = el('style', {}, `text{font-family:Inter,"Segoe UI",Arial,"Noto Sans HK",sans-serif}.diagram-title-text{font-size:24px;font-weight:800;fill:#16241e}.level-label{font-size:12px;font-weight:800;letter-spacing:1.1px}.node-text{font-weight:700}.edge-label-bg{fill:#fff;stroke:#dbe2df;stroke-width:1}.edge-label{font-size:12px;font-weight:700;fill:#34443d}`);
@@ -4972,7 +5002,7 @@
         cv.width = Math.round(canvasW * safeScale);
         cv.height = Math.round(canvasH * safeScale);
         const ctx = cv.getContext('2d');
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = exportBg === 'dark' ? '#232834' : '#ffffff';
         ctx.fillRect(0, 0, cv.width, cv.height);
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
@@ -5361,6 +5391,14 @@
   $('#clearBtn').onclick = clearAll;
   $('#saveBtn').onclick = () => { persist(); toast(t('toastSaved')); };
   $('#jsonBtn').onclick = openJson;
+  $('#exportBgWhiteBtn').onclick = () => {
+    exportBg = 'white';
+    applyLanguageUI();
+  };
+  $('#exportBgDarkBtn').onclick = () => {
+    exportBg = 'dark';
+    applyLanguageUI();
+  };
   $('#svgBtn').onclick = exportSVG;
   $('#pngBtn').onclick = exportPNG;
   $('#pdfBtn').onclick = exportPDF;
