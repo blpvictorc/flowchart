@@ -174,8 +174,15 @@
     .edge-hit{fill:none;stroke:transparent;stroke-width:18;cursor:pointer}
     .edge-line{fill:none;stroke-linecap:round;stroke-linejoin:round}
     .edge.selected .edge-line{filter:drop-shadow(0 0 4px rgba(20,70,52,.6));stroke-width:4!important}
-    .edge-label-bg{fill:#fff;stroke:#dbe2df}
+    .edge-label-bg{fill:#fff;stroke:#dbe2df;cursor:text}
     .edge-label{font-size:12px;font-weight:700;fill:#34443d;pointer-events:none}
+    .edge-pill-bg{cursor:text;transition:filter .15s}
+    .edge-pill-bg:hover{filter:brightness(1.08)}
+    .edge-float-bar{position:absolute;display:none;align-items:center;gap:5px;background:#13211c;color:#fff;border:1px solid #355246;border-radius:10px;padding:5px 8px;box-shadow:0 10px 26px rgba(0,0,0,.28);z-index:22;transform:translate(-50%,-100%);pointer-events:auto}
+    .edge-float-bar.show{display:flex}
+    .edge-float-bar button{height:24px;border-radius:6px;border:1px solid #3a5248;background:#1f332b;color:#fff;font-size:11px;font-weight:700;padding:0 7px}
+    .edge-float-bar button:hover{background:#2d493e;border-color:var(--lime)}
+    .edge-float-bar .dot{width:16px;height:16px;border-radius:50%;padding:0;border:2px solid #fff}
     .edge-delete{opacity:0;cursor:pointer}
     .edge:hover .edge-delete,.edge.selected .edge-delete{opacity:1}
     .snap-guide{stroke:#2eb78e;stroke-width:1.5;stroke-dasharray:5 5}
@@ -380,6 +387,7 @@
         <button class="reject" id="suggestRejectBtn" type="button">不連線</button>
       </div>
 
+      <div class="edge-float-bar" id="edgeFloatBar"></div>
       <div class="status" id="status"></div>
       <div class="toast" id="toast"></div>
       <div class="zoom-bar">
@@ -971,6 +979,7 @@
   const shell = $('#canvasShell');
   const stage = $('#canvasStage');
   const wrap = $('#canvasWrap');
+  wrap.addEventListener('scroll', () => updateEdgeFloatBar());
   const inspector = $('#inspectorContent');
 
   let idSeq = 0;
@@ -2528,10 +2537,28 @@
       g.append(hit, line);
 
       if (edge.label) {
-        const w = Math.max(92, edge.label.length * 7.3 + 24);
-        g.append(el('rect', { class: 'edge-label-bg', x: p.mid.x - w / 2, y: p.mid.y - 15, width: w, height: 30, rx: 10 }));
-        g.append(el('text', { class: 'edge-label', x: p.mid.x, y: p.mid.y + 4, 'text-anchor': 'middle' }, edge.label));
+        const w = Math.max(64, edge.label.length * 8.2 + 24);
+        const pillFill = edge.color || '#17a88b';
+        const pillBg = el('rect', {
+          class: 'edge-pill-bg',
+          x: p.mid.x - w / 2, y: p.mid.y - 14, width: w, height: 28, rx: 14,
+          fill: pillFill, stroke: '#ffffff', 'stroke-width': 1.8
+        });
+        const pillTxt = el('text', {
+          class: 'edge-label',
+          x: p.mid.x, y: p.mid.y + 4,
+          'text-anchor': 'middle',
+          style: 'fill:#ffffff;font-weight:800;font-size:12px'
+        }, edge.label);
+        g.append(pillBg, pillTxt);
       }
+
+      g.addEventListener('dblclick', ev => {
+        ev.stopPropagation();
+        openTextEditModal(t('edgeLabelInput'), edge.label || '', nextVal => {
+          commit(() => { edge.label = nextVal.trim(); });
+        });
+      });
 
       if ((edge.routing || 'curve') === 'orthogonal' && Array.isArray(p.pts) && p.pts.length >= 4) {
         for (let si = 1; si < p.pts.length - 2; si++) {
@@ -2670,11 +2697,27 @@
         } else {
           wireDrag.hoverPort = 'auto';
         }
-        const preview = buildCurve(p1, endPt, 0);
+        const outSide = wireDrag.fromPort && wireDrag.fromPort !== 'auto'
+          ? wireDrag.fromPort
+          : boundaryPortInfo(srcNode, endPt, 'auto').side;
+        const inSide = wireDrag.hoverPort && wireDrag.hoverPort !== 'auto'
+          ? wireDrag.hoverPort
+          : (Math.abs(endPt.x - p1.x) > Math.abs(endPt.y - p1.y) ? (endPt.x >= p1.x ? 'l' : 'r') : (endPt.y >= p1.y ? 't' : 'b'));
+        const dirV = { t: { x: 0, y: -1 }, b: { x: 0, y: 1 }, l: { x: -1, y: 0 }, r: { x: 1, y: 0 } };
+        const s1 = { x: p1.x + dirV[outSide].x * 24, y: p1.y + dirV[outSide].y * 24 };
+        const s2 = { x: endPt.x + dirV[inSide].x * 24, y: endPt.y + dirV[inSide].y * 24 };
+        const outVert = (outSide === 't' || outSide === 'b');
+        const inVert = (inSide === 't' || inSide === 'b');
+        const prevPts = outVert !== inVert
+          ? (outVert ? [p1, s1, { x: s1.x, y: s2.y }, s2, endPt] : [p1, s1, { x: s2.x, y: s1.y }, s2, endPt])
+          : (outVert
+              ? [p1, s1, { x: s1.x, y: (s1.y + s2.y) / 2 }, { x: s2.x, y: (s1.y + s2.y) / 2 }, s2, endPt]
+              : [p1, s1, { x: (s1.x + s2.x) / 2, y: s1.y }, { x: (s1.x + s2.x) / 2, y: s2.y }, s2, endPt]);
         svg.append(el('path', {
           class: 'preview-connection',
-          d: preview.d, fill: 'none', stroke: '#17a88b',
-          'stroke-width': 3, 'stroke-dasharray': '6 5', 'stroke-linecap': 'round'
+          d: roundedOrthoPath(prevPts, 10), fill: 'none', stroke: '#17a88b',
+          'stroke-width': 3, 'stroke-dasharray': '6 5', 'stroke-linecap': 'round',
+          'marker-end': 'url(#previewArrow)'
         }));
         svg.append(el('circle', { class: 'preview-connection', cx: endPt.x, cy: endPt.y, r: 6.5, fill: '#caff34', stroke: '#13211c', 'stroke-width': 2 }));
       }
@@ -2845,11 +2888,73 @@
     }
 
     updateSuggestBanner();
+    updateEdgeFloatBar();
     buildThemeGrid();
     renderInspector();
     updateUndo();
     updateToolUI();
     updateStatusBar();
+  }
+
+  function updateEdgeFloatBar() {
+    const bar = $('#edgeFloatBar');
+    if (!bar) return;
+    const sel = primarySelected();
+    if (!sel || sel.type !== 'edge') {
+      bar.classList.remove('show');
+      return;
+    }
+    const edge = state.edges.find(e => e.id === sel.id);
+    if (!edge) {
+      bar.classList.remove('show');
+      return;
+    }
+    const p = edgePath(edge);
+    if (!p) {
+      bar.classList.remove('show');
+      return;
+    }
+    const wrapRect = wrap.getBoundingClientRect();
+    const shellRect = shell.getBoundingClientRect();
+    const screenX = (shellRect.left - wrapRect.left) + p.mid.x * zoom;
+    const screenY = (shellRect.top - wrapRect.top) + p.mid.y * zoom - 22;
+
+    const colors = ['#1d4ed8', '#0f766e', '#16a34a', '#d97706', '#dc2626', '#7c3aed'];
+    const lblText = lang() === 'en' ? '🏷 Label' : '🏷 標籤';
+    const routeText = (edge.routing || 'curve') === 'orthogonal' ? '↳' : (edge.routing === 'straight' ? '╱' : '∿');
+
+    bar.innerHTML = `
+      <button type="button" id="efbLabelBtn">${lblText}</button>
+      ${colors.map(c => `<button type="button" class="dot efb-col" data-c="${c}" style="background:${c}"></button>`).join('')}
+      <button type="button" id="efbRouteBtn" title="Switch Routing">${routeText}</button>
+      <button type="button" id="efbRevBtn" title="Reverse">⇄</button>
+      <button type="button" id="efbDelBtn" style="color:#ff8b94" title="Delete">✕</button>
+    `;
+    bar.style.left = Math.max(120, Math.min(wrap.clientWidth - 120, screenX)) + 'px';
+    bar.style.top = Math.max(52, screenY) + 'px';
+    bar.classList.add('show');
+
+    bar.querySelector('#efbLabelBtn').onclick = () => {
+      openTextEditModal(t('edgeLabelInput'), edge.label || '', val => {
+        commit(() => { edge.label = val.trim(); });
+      });
+    };
+    bar.querySelectorAll('.efb-col').forEach(b => {
+      b.onclick = () => updateEdge(edge.id, 'color', b.dataset.c);
+    });
+    bar.querySelector('#efbRouteBtn').onclick = () => {
+      const order = ['orthogonal', 'curve', 'straight'];
+      const next = order[(order.indexOf(edge.routing || 'curve') + 1) % order.length];
+      updateEdge(edge.id, 'routing', next);
+    };
+    bar.querySelector('#efbRevBtn').onclick = () => {
+      commit(() => {
+        const tmp = edge.source;
+        edge.source = edge.target;
+        edge.target = tmp;
+      }, t('toastEdgeReversed'));
+    };
+    bar.querySelector('#efbDelBtn').onclick = () => removeEdge(edge.id);
   }
 
   function svgPoint(ev) {
@@ -4453,10 +4558,24 @@
         <option value="r">${esc(dict.portRight)}</option>
         <option value="b">${esc(dict.portBottom)}</option>
         <option value="l">${esc(dict.portLeft)}</option>`;
+      const quickLabels = lang() === 'en' ? ['Yes', 'No', 'Next', 'Retry'] : ['是', '否', '下一步', '退回'];
+      const quickColors = ['#1d4ed8', '#0f766e', '#d97706', '#dc2626', '#7c3aed', '#334155'];
       inspector.innerHTML = `
         <div class="insp-card">
           <div class="insp-card-title"><span>${esc(dict.edgeAreaTitle)}</span></div>
-          <div class="field"><label>${esc(dict.edgeLabelInput)}</label><input type="text" id="eLabel" value="${esc(e.label)}" placeholder="${esc(dict.edgeLabelPlaceholder)}"></div>
+          <div class="field">
+            <label>${esc(dict.edgeLabelInput)}</label>
+            <input type="text" id="eLabel" value="${esc(e.label)}" placeholder="${esc(dict.edgeLabelPlaceholder)}">
+            <div style="display:flex;gap:4px;margin-top:5px;flex-wrap:wrap">
+              ${quickLabels.map(ql => `<button type="button" class="mini-icon-btn e-quick-lbl" data-ql="${esc(ql)}" style="padding:0 7px;height:24px;font-size:11px">${esc(ql)}</button>`).join('')}
+            </div>
+          </div>
+          <div class="field">
+            <label>${esc(dict.edgeColorLabel)}</label>
+            <div style="display:flex;gap:5px;align-items:center;margin-bottom:6px">
+              ${quickColors.map(qc => `<button type="button" class="e-quick-col" data-qc="${qc}" style="width:20px;height:20px;border-radius:50%;border:2px solid ${e.color === qc ? '#13211c' : '#fff'};box-shadow:0 0 0 1px #cbd5e1;background:${qc};padding:0"></button>`).join('')}
+            </div>
+          </div>
           <div class="field"><label>${esc(dict.edgeRoutingLabel)}</label>
             <select id="eRouting">
               <option value="orthogonal">${esc(dict.routingOrthogonal)}</option>
@@ -4481,6 +4600,12 @@
       $('#eTgtPort').value = e.targetPort || 'auto';
       $('#eArrow').value = e.arrow;
       $('#eLabel').onchange = x => updateEdge(e.id, 'label', x.target.value);
+      inspector.querySelectorAll('.e-quick-lbl').forEach(btn => {
+        btn.onclick = () => updateEdge(e.id, 'label', btn.dataset.ql);
+      });
+      inspector.querySelectorAll('.e-quick-col').forEach(btn => {
+        btn.onclick = () => updateEdge(e.id, 'color', btn.dataset.qc);
+      });
       $('#eRouting').onchange = x => updateEdge(e.id, 'routing', x.target.value);
       $('#eSrcPort').onchange = x => updateEdge(e.id, 'sourcePort', x.target.value);
       $('#eTgtPort').onchange = x => updateEdge(e.id, 'targetPort', x.target.value);
@@ -4575,6 +4700,7 @@
     stage.style.width = (canvasW * zoom) + 'px';
     stage.style.height = (canvasH * zoom) + 'px';
     $('#zoomLabel').textContent = Math.round(zoom * 100) + '%';
+    updateEdgeFloatBar();
     updateStatusBar();
   }
 
@@ -4859,6 +4985,35 @@
     renderShapeLibrary();
     render();
   };
+
+  svg.addEventListener('dblclick', ev => {
+    const isBgTarget = ev.target === svg || (
+      ev.target.tagName === 'rect' &&
+      !ev.target.closest('[data-level]') &&
+      !ev.target.closest('[data-text-id]') &&
+      !ev.target.closest('[data-image-id]')
+    );
+    if (!isBgTarget) return;
+    const pt = svgPoint(ev);
+    const targetLvl = state.levels.find(l => !l.collapsed && pt.x >= l.x && pt.x <= l.x + effectiveLevelWidth(l) && pt.y >= l.y && pt.y <= l.y + effectiveLevelHeight(l)) || state.levels[0];
+    if (!targetLvl) return;
+    if (targetLvl.collapsed) targetLvl.collapsed = false;
+    const preset = COLOR_PRESETS[state.theme] || COLOR_PRESETS.p1;
+    const n = {
+      id: uid('n'),
+      text: lang() === 'en' ? 'Process' : '新流程',
+      x: Math.round(Math.max(36, pt.x - 105)),
+      y: Math.round(Math.max(36 + titleOffset(), pt.y - 40)),
+      w: 210, h: 80, angle: 0, shape: 'rounded',
+      fill: targetLvl.color, gradient: true,
+      stroke: preset.stroke, strokeWidth: 2, strokeStyle: 'solid',
+      textColor: '#ffffff', fontSize: 18, level: targetLvl.id, locked: false
+    };
+    commit(() => {
+      state.nodes.push(n);
+      setSingleSelection('node', n.id);
+    }, t('toastNodeAdded'));
+  });
 
   svg.addEventListener('pointerdown', ev => {
     const isBgTarget = ev.target === svg || (
