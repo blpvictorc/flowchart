@@ -2124,7 +2124,7 @@
     return false;
   }
 
-  function roundedOrthoPath(pts, radius = 10) {
+  function roundedOrthoPath(pts, radius = 0) {
     const clean = [pts[0]];
     for (let i = 1; i < pts.length; i++) {
       const prev = clean[clean.length - 1];
@@ -2267,13 +2267,178 @@
     return { pts: primaryPts, p1, p2, infoA, infoB };
   }
 
+  // Smart bus routing system
+  function analyzeBusGroups() {
+    const groups = [];
+    const processed = new Set();
+
+    state.edges.forEach(edge => {
+      if (processed.has(edge.id)) return;
+      if ((edge.routing || 'orthogonal') !== 'orthogonal') return;
+
+      const src = getNode(edge.source);
+      const tgt = getNode(edge.target);
+      if (!src || !tgt) return;
+
+      // Find all edges from same source going to same level
+      const srcLvl = levelIndex(src.level);
+      const tgtLvl = levelIndex(tgt.level);
+
+      const siblings = state.edges.filter(e => {
+        if (e.id === edge.id || processed.has(e.id)) return false;
+        if ((e.routing || 'orthogonal') !== 'orthogonal') return false;
+        if (e.source !== edge.source) return false;
+
+        const eTgt = getNode(e.target);
+        if (!eTgt) return false;
+
+        const eTgtLvl = levelIndex(eTgt.level);
+        return eTgtLvl === tgtLvl;
+      });
+
+      if (siblings.length === 0) return;
+
+      // Need at least 2 edges to form a bus
+      const allEdges = [edge, ...siblings];
+      if (allEdges.length < 2) return;
+
+      // Check if this is adjacent level connection
+      if (Math.abs(tgtLvl - srcLvl) !== 1) return;
+
+      const targets = allEdges.map(e => getNode(e.target)).filter(Boolean);
+      const isVertFlow = !isHorizontalReading();
+
+      // Check if targets are suitable for bus routing
+      let canMerge = false;
+      let spread = 0;
+
+      if (isVertFlow) {
+        // Vertical flow: check horizontal spread of targets
+        const xs = targets.map(t => t.x + t.w / 2);
+        const minX = Math.min(...xs);
+        const maxX = Math.max(...xs);
+        spread = maxX - minX;
+
+        // Targets should be horizontally distributed
+        canMerge = spread > 100 && spread < 1200;
+      } else {
+        // Horizontal flow: check vertical spread of targets
+        const ys = targets.map(t => t.y + t.h / 2);
+        const minY = Math.min(...ys);
+        const maxY = Math.max(...ys);
+        spread = maxY - minY;
+
+        canMerge = spread > 80 && spread < 900;
+      }
+
+      if (canMerge) {
+        const group = {
+          source: edge.source,
+          edges: allEdges,
+          targets: targets,
+          isVertFlow,
+          spread
+        };
+        groups.push(group);
+
+        allEdges.forEach(e => processed.add(e.id));
+      }
+    });
+
+    return groups;
+  }
+
+  function computeBusRoute(group) {
+    const src = getNode(group.source);
+    if (!src) return null;
+
+    const srcCenter = itemCenter(src);
+    const targets = group.targets;
+    const isVertFlow = group.isVertFlow;
+
+    // Calculate bus line position
+    let busLinePos;
+
+    if (isVertFlow) {
+      // Vertical flow: bus line is horizontal
+      const srcBottom = src.y + src.h;
+      const targetTops = targets.map(t => t.y);
+      const minTargetTop = Math.min(...targetTops);
+
+      // Position bus line between source and targets
+      const gap = minTargetTop - srcBottom;
+      const busY = srcBottom + Math.max(40, gap * 0.4);
+
+      // Calculate bus line span - only between leftmost and rightmost targets
+      const targetXs = targets.map(t => t.x + t.w / 2).sort((a, b) => a - b);
+      const minX = targetXs[0];
+      const maxX = targetXs[targetXs.length - 1];
+
+      // Don't extend beyond targets - keep it tight
+      busLinePos = {
+        x1: minX,
+        x2: maxX,
+        y: busY,
+        srcStubY: srcBottom + 26,
+        mainTrunkX: Math.round(srcCenter.x),  // Main trunk X position
+        isBusRoute: true
+      };
+    } else {
+      // Horizontal flow: bus line is vertical
+      const srcRight = src.x + src.w;
+      const targetLefts = targets.map(t => t.x);
+      const minTargetLeft = Math.min(...targetLefts);
+
+      // Position bus line between source and targets
+      const gap = minTargetLeft - srcRight;
+      const busX = srcRight + Math.max(40, gap * 0.4);
+
+      // Calculate bus line span - only between topmost and bottommost targets
+      const targetYs = targets.map(t => t.y + t.h / 2).sort((a, b) => a - b);
+      const minY = targetYs[0];
+      const maxY = targetYs[targetYs.length - 1];
+
+      // Don't extend beyond targets
+      busLinePos = {
+        y1: minY,
+        y2: maxY,
+        x: busX,
+        srcStubX: srcRight + 26,
+        mainTrunkY: Math.round(srcCenter.y),  // Main trunk Y position
+        isBusRoute: true
+      };
+    }
+
+    // Build routes for each edge in group
+    const routes = [];
+    group.edges.forEach(edge => {
+      const tgt = getNode(edge.target);
+      if (!tgt) return;
+
+      const tgtCenter = itemCenter(tgt);
+
+      routes.push({
+        edge,
+        busLinePos,
+        targetCenter: tgtCenter,
+        target: tgt
+      });
+    });
+
+    return {
+      group,
+      routes,
+      busLinePos
+    };
+  }
+
   function buildOrthogonal(a, b, spreadOffset = 0, edge = null) {
     const res = computeOrthoPoints(a, b, spreadOffset, edge);
     if (res.fallbackCurve) {
       return { ...buildCurve(res.p1, res.p2, spreadOffset + Number(edge?.midOffset || 0)), p1: res.p1, p2: res.p2, pts: res.pts };
     }
     return {
-      d: roundedOrthoPath(res.pts, 10),
+      d: roundedOrthoPath(res.pts, 0),
       mid: polylineMidpoint(res.pts),
       p1: res.p1,
       p2: res.p2,
@@ -2298,12 +2463,81 @@
     if (!a || !b || isNodeHiddenByCollapse(a) || isNodeHiddenByCollapse(b)) return null;
     const ac = itemCenter(a), bc = itemCenter(b);
     const spread = edgeSpreadOffset(e) + Number(e.midOffset || 0);
-    const routing = e.routing || 'curve';
+    const routing = e.routing || 'orthogonal';
+
+    // Try smart bus routing first for orthogonal
+    if (routing === 'orthogonal' && !e.midOffset) {
+      const busRoute = getEdgeBusRoute(e);
+      if (busRoute) {
+        const pts = busRoute.pts;
+
+        // Only draw the branch from bus to target (not the shared trunk)
+        const isVertFlow = busRoute.busLinePos.mainTrunkX !== undefined;
+        let branchPts;
+
+        if (isVertFlow) {
+          // For vertical flow, only draw from bus line split point to target
+          const busY = busRoute.busLinePos.y;
+          const tgtCenter = itemCenter(b);
+          const tgtX = Math.round(tgtCenter.x); // Round to prevent sub-pixel rendering
+
+          branchPts = [
+            { x: tgtX, y: busY },
+            { x: tgtX, y: b.y - 26 },
+            { x: tgtX, y: b.y }
+          ];
+        } else {
+          // For horizontal flow, only draw from bus line split point to target
+          const busX = busRoute.busLinePos.x;
+          const tgtCenter = itemCenter(b);
+          const tgtY = Math.round(tgtCenter.y); // Round to prevent sub-pixel rendering
+
+          branchPts = [
+            { x: busX, y: tgtY },
+            { x: b.x - 26, y: tgtY },
+            { x: b.x, y: tgtY }
+          ];
+        }
+
+        return {
+          d: roundedOrthoPath(branchPts, 0),
+          mid: polylineMidpoint(branchPts),
+          p1: branchPts[0],
+          p2: branchPts[branchPts.length - 1],
+          pts: branchPts
+        };
+      }
+    }
+
     if (routing === 'orthogonal') return buildOrthogonal(a, b, edgeSpreadOffset(e), e);
     const p1 = boundaryPortInfo(a, bc, e.sourcePort || 'auto', true, b, e.sourceAnchor || null).pt;
     const p2 = boundaryPortInfo(b, ac, e.targetPort || 'auto', false, a, e.targetAnchor || null).pt;
     if (routing === 'straight') return { ...buildStraight(p1, p2, spread), p1, p2 };
     return { ...buildCurve(p1, p2, spread), p1, p2 };
+  }
+
+  let cachedBusRoutes = null;
+
+  function getEdgeBusRoute(edge) {
+    if (!cachedBusRoutes) {
+      const groups = analyzeBusGroups();
+      cachedBusRoutes = new Map();
+
+      groups.forEach(group => {
+        const busData = computeBusRoute(group);
+        if (busData) {
+          busData.routes.forEach(route => {
+            cachedBusRoutes.set(route.edge.id, route);
+          });
+        }
+      });
+    }
+
+    return cachedBusRoutes.get(edge.id);
+  }
+
+  function invalidateBusRouteCache() {
+    cachedBusRoutes = null;
   }
 
   function createResizeHandle(kind, id, x, y) {
@@ -2577,6 +2811,7 @@
     pruneSelection();
     applyLanguageUI();
     syncCanvasSize();
+    invalidateBusRouteCache(); // Clear bus route cache for recalculation
     $('#diagramTitleInput').value = state.title || '';
     svg.innerHTML = '';
 
@@ -2602,10 +2837,6 @@
     const softCardShadow = el('filter', { id: 'softCardShadow', x: '-20%', y: '-20%', width: '140%', height: '140%' });
     softCardShadow.innerHTML = '<feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0f241c" flood-opacity=".10"/>';
     defs.append(softCardShadow);
-
-    const edgeGlow = el('filter', { id: 'edgeGlow', x: '-60%', y: '-60%', width: '220%', height: '220%' });
-    edgeGlow.innerHTML = '<feGaussianBlur stdDeviation="5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>';
-    defs.append(edgeGlow);
 
     state.nodes.forEach((n, idx) => {
       const grad = el('linearGradient', { id: `luxGrad-${idx}`, x1: '0%', y1: '0%', x2: '100%', y2: '100%' });
@@ -2779,6 +3010,88 @@
     svg.append(ig);
 
     const eg = el('g', { class: 'edges' });
+
+    // First, draw bus backbone lines
+    const busGroups = analyzeBusGroups();
+    const busBackbones = el('g', { class: 'bus-backbones' });
+
+    busGroups.forEach(group => {
+      const busData = computeBusRoute(group);
+      if (!busData) return;
+
+      const { busLinePos } = busData;
+      const src = getNode(group.source);
+      if (!src) return;
+
+      const srcCenter = itemCenter(src);
+      const preset = COLOR_PRESETS[state.theme] || COLOR_PRESETS.p1;
+      const busColor = preset.edge;
+
+      if (group.isVertFlow) {
+        // Vertical flow: draw trunk from source down, then horizontal bus line
+
+        // Use exact center X coordinate to ensure perfectly vertical line
+        const trunkX = Math.round(srcCenter.x);
+        const srcY = src.y + src.h;
+        const busY = busLinePos.y;
+
+        // 1. Main trunk from source down to bus (perfectly vertical)
+        const trunkLine = el('line', {
+          class: 'bus-trunk',
+          x1: trunkX, y1: srcY,
+          x2: trunkX, y2: busY,
+          stroke: busColor,
+          'stroke-width': 3,
+          'stroke-linecap': 'round'
+        });
+        busBackbones.append(trunkLine);
+
+        // 2. Horizontal bus line spanning all targets (perfectly horizontal)
+        const busLine = el('line', {
+          class: 'bus-backbone',
+          x1: busLinePos.x1, y1: busY,
+          x2: busLinePos.x2, y2: busY,
+          stroke: busColor,
+          'stroke-width': 3,
+          'stroke-linecap': 'round'
+        });
+        busBackbones.append(busLine);
+
+      } else {
+        // Horizontal flow: draw trunk from source right, then vertical bus line
+
+        // Use exact center Y coordinate to ensure perfectly horizontal line
+        const trunkY = Math.round(srcCenter.y);
+        const srcX = src.x + src.w;
+        const busX = busLinePos.x;
+
+        // 1. Main trunk from source right to bus (perfectly horizontal)
+        const trunkLine = el('line', {
+          class: 'bus-trunk',
+          x1: srcX, y1: trunkY,
+          x2: busX, y2: trunkY,
+          stroke: busColor,
+          'stroke-width': 3,
+          'stroke-linecap': 'round'
+        });
+        busBackbones.append(trunkLine);
+
+        // 2. Vertical bus line spanning all targets (perfectly vertical)
+        const busLine = el('line', {
+          class: 'bus-backbone',
+          x1: busX, y1: busLinePos.y1,
+          x2: busX, y2: busLinePos.y2,
+          stroke: busColor,
+          'stroke-width': 3,
+          'stroke-linecap': 'round'
+        });
+        busBackbones.append(busLine);
+      }
+    });
+
+    eg.append(busBackbones);
+
+    // Then draw individual edges (branches from bus to targets)
     state.edges.forEach((edge, i) => {
       const p = edgePath(edge);
       if (!p) return;
@@ -2790,22 +3103,6 @@
       if (edge.arrow === 'both') markers['marker-start'] = `url(#arrowStart-${i})`;
 
       const hit = el('path', { class: 'edge-hit', d: p.d, fill: 'none', stroke: 'transparent', 'stroke-width': 18 });
-      const useEdgeGlow = edge.glow !== false;
-      if (useEdgeGlow) {
-        const glowPath = el('path', {
-          class: 'edge-glow-layer',
-          d: p.d,
-          fill: 'none',
-          stroke: edge.color,
-          'stroke-width': (edge.width || 3) * 3.2,
-          'stroke-opacity': '0.38',
-          'stroke-linecap': 'round',
-          'stroke-linejoin': 'round',
-          filter: 'url(#edgeGlow)',
-          style: 'pointer-events:none'
-        });
-        g.append(glowPath);
-      }
       const line = el('path', {
         class: 'edge-line', d: p.d, fill: 'none', stroke: edge.color,
         'stroke-width': edge.width || 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
@@ -2991,7 +3288,7 @@
               : [p1, s1, { x: (s1.x + s2.x) / 2, y: s1.y }, { x: (s1.x + s2.x) / 2, y: s2.y }, s2, endPt]);
         svg.append(el('path', {
           class: 'preview-connection',
-          d: roundedOrthoPath(prevPts, 10), fill: 'none', stroke: '#17a88b',
+          d: roundedOrthoPath(prevPts, 0), fill: 'none', stroke: '#17a88b',
           'stroke-width': 3, 'stroke-dasharray': '6 5', 'stroke-linecap': 'round',
           'marker-end': 'url(#previewArrow)'
         }));
@@ -3203,12 +3500,11 @@
 
     const colors = ['#1d4ed8', '#0f766e', '#16a34a', '#d97706', '#dc2626', '#7c3aed'];
     const lblText = lang() === 'en' ? '🏷 Label' : '🏷 標籤';
-    const routeText = (edge.routing || 'curve') === 'orthogonal' ? '↳' : (edge.routing === 'straight' ? '╱' : '∿');
+    const routeText = (edge.routing || 'orthogonal') === 'orthogonal' ? '↳' : (edge.routing === 'straight' ? '╱' : '∿');
 
     bar.innerHTML = `
       <button type="button" id="efbLabelBtn">${lblText}</button>
       ${colors.map(c => `<button type="button" class="dot efb-col" data-c="${c}" style="background:${c}"></button>`).join('')}
-      <button type="button" id="efbGlowBtn" title="Glow" style="${edge.glow !== false ? 'border-color:#34d399;color:#34d399' : ''}">✦</button>
       <button type="button" id="efbRouteBtn" title="Switch Routing">${routeText}</button>
       <button type="button" id="efbRevBtn" title="Reverse">⇄</button>
       <button type="button" id="efbDelBtn" style="color:#ff8b94" title="Delete">✕</button>
@@ -3225,12 +3521,9 @@
     bar.querySelectorAll('.efb-col').forEach(b => {
       b.onclick = () => updateEdge(edge.id, 'color', b.dataset.c);
     });
-    bar.querySelector('#efbGlowBtn').onclick = () => {
-      updateEdge(edge.id, 'glow', edge.glow === false);
-    };
     bar.querySelector('#efbRouteBtn').onclick = () => {
       const order = ['orthogonal', 'curve', 'straight'];
-      const next = order[(order.indexOf(edge.routing || 'curve') + 1) % order.length];
+      const next = order[(order.indexOf(edge.routing || 'orthogonal') + 1) % order.length];
       updateEdge(edge.id, 'routing', next);
     };
     bar.querySelector('#efbRevBtn').onclick = () => {
