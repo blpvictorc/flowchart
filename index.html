@@ -225,7 +225,8 @@
     }
     .toast.show{opacity:1;transform:translate(-50%,0)}
 
-    svg{width:100%;height:100%;display:block;user-select:none;touch-action:none}
+    svg{width:100%;height:100%;display:block;user-select:none;touch-action:none;cursor:grab}
+    svg.panning{cursor:grabbing}
     .level-band{transition:.16s}
     .level-band.hover{stroke:#10b981;stroke-width:3;filter:url(#bandShadow)}
     .level-band.selected-band{stroke:#10b981;stroke-width:2.5}
@@ -697,7 +698,7 @@
       autoModeOff: '關閉',
       inspectorTitle: '屬性面板',
       emptyTitle: '選取一個物件',
-      emptyDesc: '點選方塊、圖片、自由文字、連線或 Level，或拖拉空白處框選多個物件。',
+      emptyDesc: '點選方塊、圖片、自由文字、連線或 Level，按住空白處可拖拉移動畫布（按住 Shift 拖拉可框選）。',
       emptyCanvasTitle: '開始建立你的流程圖',
       emptyCanvasDesc: '新增第一個流程方塊，或載入現有的 FlowCraft JSON 專案繼續編輯。',
       emptyAddFirstBtn: '＋ 新增第一個方塊',
@@ -857,6 +858,8 @@
       confirmMultiDel: n => `確定刪除已選取的 ${n} 個物件？（已鎖定物件會自動保留）`,
       shortcutsTitle: '鍵盤快捷鍵一覽',
       shortcutsList: [
+        ['拖拉空白處', '上下左右移動畫布 (Pan)'],
+        ['Shift + 拖拉空白處', '框選多個物件'],
         ['V', '切換至選取及移動工具'],
         ['C', '切換至手動連線模式'],
         ['T', '新增自由文字方塊'],
@@ -937,7 +940,7 @@
       autoModeOff: 'Disabled',
       inspectorTitle: 'Inspector',
       emptyTitle: 'Select an Item',
-      emptyDesc: 'Click a shape, image, text box, connector, or level, or drag on empty canvas to multi-select.',
+      emptyDesc: 'Click an item, drag empty canvas to pan, or hold Shift + drag on empty canvas to multi-select.',
       emptyCanvasTitle: 'Start Your Flowchart',
       emptyCanvasDesc: 'Add your first flow shape or load an existing FlowCraft JSON project.',
       emptyAddFirstBtn: '＋ Add First Shape',
@@ -1097,6 +1100,8 @@
       confirmMultiDel: n => `Delete ${n} selected item(s)? (Locked items will be skipped)`,
       shortcutsTitle: 'Keyboard Shortcuts',
       shortcutsList: [
+        ['Drag Empty Canvas', 'Pan canvas up / down / left / right'],
+        ['Shift + Drag Empty Canvas', 'Marquee multi-select'],
         ['V', 'Select & Move Tool'],
         ['C', 'Manual Connect Mode'],
         ['T', 'Add Free Text Box'],
@@ -1216,13 +1221,12 @@
   }
 
   let state = blankState();
-  // Selection model: array of { type: 'node'|'text'|'image'|'edge'|'level', id }
   let selectedItems = [];
   let mode = 'select';
   let connectSource = null;
   let wireDrag = null;
   let zoom = 1;
-  let exportBg = 'white'; // 'white' | 'dark'
+  let exportBg = 'white';
   let canvasW = 1400;
   let canvasH = 800;
   let history = [];
@@ -1233,13 +1237,14 @@
   let levelResizeDrag = null;
   let levelReorderDrag = null;
   let marqueeDrag = null;
+  let panDrag = null;
   let edgeHandleDrag = null;
   let edgeEndpointDrag = null;
   let guides = [];
   let hoveredLevel = null;
   let didMove = false;
-  let pendingSuggestion = null; // { childId, candidateIds, selectedParentId }
-  let internalClipboard = null; // { nodes, texts, images, edges }
+  let pendingSuggestion = null;
+  let internalClipboard = null;
   let pasteCount = 0;
 
   function lang() { return state.lang === 'en' ? 'en' : 'cn'; }
@@ -1307,12 +1312,6 @@
     if (type === 'image') return !!getImageItem(id)?.locked;
     if (type === 'level') return !!getLevel(id)?.locked;
     return false;
-  }
-
-  function shapeDisplayName(shapeKey) {
-    const found = ALL_SHAPES.find(s => s.key === shapeKey);
-    if (!found) return shapeKey;
-    return lang() === 'en' ? found.en : found.cn;
   }
 
   function showAppModal({ title, desc = '', bodyHtml = '', actions = [], onMount = null }) {
@@ -1990,7 +1989,6 @@
     let lx = clampedX;
     let ly = clampedY;
 
-    // If inside box, project to nearest of the 4 edges so it sticks cleanly to the border
     if (localPt.x >= n.x && localPt.x <= n.x + n.w && localPt.y >= n.y && localPt.y <= n.y + n.h) {
       const dTop = Math.abs(localPt.y - n.y);
       const dBot = Math.abs((n.y + n.h) - localPt.y);
@@ -2176,10 +2174,9 @@
     const ac = itemCenter(a), bc = itemCenter(b);
     const infoA = boundaryPortInfo(a, bc, edge?.sourcePort || 'auto', true, b, edge?.sourceAnchor || null);
     const infoB = boundaryPortInfo(b, ac, edge?.targetPort || 'auto', false, a, edge?.targetAnchor || null);
-    const p1 = { ...infoA.pt };
-    const p2 = { ...infoB.pt };
+    const p1 = { x: Math.round(infoA.pt.x), y: Math.round(infoA.pt.y) };
+    const p2 = { x: Math.round(infoB.pt.x), y: Math.round(infoB.pt.y) };
 
-    // When multiple edges connect the same pair on the same side, fan out cleanly in non-crossing order
     const sameSideEdges = edge ? state.edges.filter(e =>
       e.source === edge.source &&
       e.target === edge.target &&
@@ -2194,18 +2191,34 @@
       else p2.y += laneOffset;
     }
 
-    const stub = 26;
     const manualOffset = Number(edge?.midOffset || 0);
+    const aIsVert = (infoA.side === 't' || infoA.side === 'b');
+    const bIsVert = (infoB.side === 't' || infoB.side === 'b');
+
+    // Straighten near-collinear vertical/horizontal connections so slight 1-12px misalignments never create a tiny kink
+    if (sameSideEdges.length <= 1 && manualOffset === 0) {
+      if (aIsVert && bIsVert && Math.abs(p1.x - p2.x) <= 12) {
+        const alignX = Math.round((p1.x + p2.x) / 2);
+        const alignedP1 = { x: alignX, y: p1.y };
+        const alignedP2 = { x: alignX, y: p2.y };
+        return { pts: [alignedP1, alignedP2], p1: alignedP1, p2: alignedP2, infoA, infoB };
+      }
+      if (!aIsVert && !bIsVert && Math.abs(p1.y - p2.y) <= 12) {
+        const alignY = Math.round((p1.y + p2.y) / 2);
+        const alignedP1 = { x: p1.x, y: alignY };
+        const alignedP2 = { x: p2.x, y: alignY };
+        return { pts: [alignedP1, alignedP2], p1: alignedP1, p2: alignedP2, infoA, infoB };
+      }
+    }
+
+    const stub = 26;
     const dirVec = { t: { x: 0, y: -1 }, b: { x: 0, y: 1 }, l: { x: -1, y: 0 }, r: { x: 1, y: 0 } };
     const s1 = { x: p1.x + dirVec[infoA.side].x * stub, y: p1.y + dirVec[infoA.side].y * stub };
     const s2 = { x: p2.x + dirVec[infoB.side].x * stub, y: p2.y + dirVec[infoB.side].y * stub };
 
-    const aIsVert = (infoA.side === 't' || infoA.side === 'b');
-    const bIsVert = (infoB.side === 't' || infoB.side === 'b');
     const allObstacles = state.nodes.filter(n => !isNodeHiddenByCollapse(n));
     const otherObstacles = allObstacles.filter(n => n.id !== a.id && n.id !== b.id);
 
-    // Strictly 90-degree L/Z junction when one port is horizontal and one is vertical
     if (aIsVert !== bIsVert) {
       if (aIsVert) {
         const c1 = { x: s1.x, y: s2.y };
@@ -2230,8 +2243,8 @@
     }
 
     const shelfShift = sameSideEdges.length > 1 ? (sPos - (sameSideEdges.length - 1) / 2) * 10 : 0;
-    const midY = (s1.y + s2.y) / 2 + manualOffset + shelfShift;
-    const midX = (s1.x + s2.x) / 2 + manualOffset + shelfShift;
+    const midY = Math.round((s1.y + s2.y) / 2 + manualOffset + shelfShift);
+    const midX = Math.round((s1.x + s2.x) / 2 + manualOffset + shelfShift);
     const vFirstPts = [p1, s1, { x: s1.x, y: midY }, { x: s2.x, y: midY }, s2, p2];
     const hFirstPts = [p1, s1, { x: midX, y: s1.y }, { x: midX, y: s2.y }, s2, p2];
 
@@ -2267,7 +2280,6 @@
     return { pts: primaryPts, p1, p2, infoA, infoB };
   }
 
-  // Smart bus routing system
   function analyzeBusGroups() {
     const groups = [];
     const processed = new Set();
@@ -2280,7 +2292,6 @@
       const tgt = getNode(edge.target);
       if (!src || !tgt) return;
 
-      // Find all edges from same source going to same level
       const srcLvl = levelIndex(src.level);
       const tgtLvl = levelIndex(tgt.level);
 
@@ -2298,36 +2309,27 @@
 
       if (siblings.length === 0) return;
 
-      // Need at least 2 edges to form a bus
       const allEdges = [edge, ...siblings];
       if (allEdges.length < 2) return;
-
-      // Check if this is adjacent level connection
       if (Math.abs(tgtLvl - srcLvl) !== 1) return;
 
       const targets = allEdges.map(e => getNode(e.target)).filter(Boolean);
       const isVertFlow = !isHorizontalReading();
 
-      // Check if targets are suitable for bus routing
       let canMerge = false;
       let spread = 0;
 
       if (isVertFlow) {
-        // Vertical flow: check horizontal spread of targets
         const xs = targets.map(t => t.x + t.w / 2);
         const minX = Math.min(...xs);
         const maxX = Math.max(...xs);
         spread = maxX - minX;
-
-        // Targets should be horizontally distributed
         canMerge = spread > 100 && spread < 1200;
       } else {
-        // Horizontal flow: check vertical spread of targets
         const ys = targets.map(t => t.y + t.h / 2);
         const minY = Math.min(...ys);
         const maxY = Math.max(...ys);
         spread = maxY - minY;
-
         canMerge = spread > 80 && spread < 900;
       }
 
@@ -2340,7 +2342,6 @@
           spread
         };
         groups.push(group);
-
         allEdges.forEach(e => processed.add(e.id));
       }
     });
@@ -2356,67 +2357,53 @@
     const targets = group.targets;
     const isVertFlow = group.isVertFlow;
 
-    // Calculate bus line position
     let busLinePos;
 
     if (isVertFlow) {
-      // Vertical flow: bus line is horizontal
       const srcBottom = src.y + src.h;
       const targetTops = targets.map(t => t.y);
       const minTargetTop = Math.min(...targetTops);
-
-      // Position bus line between source and targets
       const gap = minTargetTop - srcBottom;
-      const busY = srcBottom + Math.max(40, gap * 0.4);
+      const busY = Math.round(srcBottom + Math.max(40, gap * 0.4));
 
-      // Calculate bus line span - only between leftmost and rightmost targets
-      const targetXs = targets.map(t => t.x + t.w / 2).sort((a, b) => a - b);
+      const targetXs = targets.map(t => Math.round(t.x + t.w / 2)).sort((a, b) => a - b);
       const minX = targetXs[0];
       const maxX = targetXs[targetXs.length - 1];
 
-      // Don't extend beyond targets - keep it tight
       busLinePos = {
         x1: minX,
         x2: maxX,
         y: busY,
         srcStubY: srcBottom + 26,
-        mainTrunkX: Math.round(srcCenter.x),  // Main trunk X position
+        mainTrunkX: Math.round(srcCenter.x),
         isBusRoute: true
       };
     } else {
-      // Horizontal flow: bus line is vertical
       const srcRight = src.x + src.w;
       const targetLefts = targets.map(t => t.x);
       const minTargetLeft = Math.min(...targetLefts);
-
-      // Position bus line between source and targets
       const gap = minTargetLeft - srcRight;
-      const busX = srcRight + Math.max(40, gap * 0.4);
+      const busX = Math.round(srcRight + Math.max(40, gap * 0.4));
 
-      // Calculate bus line span - only between topmost and bottommost targets
-      const targetYs = targets.map(t => t.y + t.h / 2).sort((a, b) => a - b);
+      const targetYs = targets.map(t => Math.round(t.y + t.h / 2)).sort((a, b) => a - b);
       const minY = targetYs[0];
       const maxY = targetYs[targetYs.length - 1];
 
-      // Don't extend beyond targets
       busLinePos = {
         y1: minY,
         y2: maxY,
         x: busX,
         srcStubX: srcRight + 26,
-        mainTrunkY: Math.round(srcCenter.y),  // Main trunk Y position
+        mainTrunkY: Math.round(srcCenter.y),
         isBusRoute: true
       };
     }
 
-    // Build routes for each edge in group
     const routes = [];
     group.edges.forEach(edge => {
       const tgt = getNode(edge.target);
       if (!tgt) return;
-
       const tgtCenter = itemCenter(tgt);
-
       routes.push({
         edge,
         busLinePos,
@@ -2465,36 +2452,26 @@
     const spread = edgeSpreadOffset(e) + Number(e.midOffset || 0);
     const routing = e.routing || 'orthogonal';
 
-    // Try smart bus routing first for orthogonal
     if (routing === 'orthogonal' && !e.midOffset) {
       const busRoute = getEdgeBusRoute(e);
       if (busRoute) {
-        const pts = busRoute.pts;
-
-        // Only draw the branch from bus to target (not the shared trunk)
         const isVertFlow = busRoute.busLinePos.mainTrunkX !== undefined;
         let branchPts;
 
         if (isVertFlow) {
-          // For vertical flow, only draw from bus line split point to target
           const busY = busRoute.busLinePos.y;
           const tgtCenter = itemCenter(b);
-          const tgtX = Math.round(tgtCenter.x); // Round to prevent sub-pixel rendering
-
+          const tgtX = Math.round(tgtCenter.x);
           branchPts = [
             { x: tgtX, y: busY },
-            { x: tgtX, y: b.y - 26 },
             { x: tgtX, y: b.y }
           ];
         } else {
-          // For horizontal flow, only draw from bus line split point to target
           const busX = busRoute.busLinePos.x;
           const tgtCenter = itemCenter(b);
-          const tgtY = Math.round(tgtCenter.y); // Round to prevent sub-pixel rendering
-
+          const tgtY = Math.round(tgtCenter.y);
           branchPts = [
             { x: busX, y: tgtY },
-            { x: b.x - 26, y: tgtY },
             { x: b.x, y: tgtY }
           ];
         }
@@ -2711,7 +2688,6 @@
         }
       }
 
-      // Avoid overlap with existing nodes in target level
       const siblings = state.nodes.filter(n => n.level === targetLvl.id && !isNodeHiddenByCollapse(n));
       let guard = 0;
       while (siblings.some(o => Math.abs(o.x - nx) < (o.w + w) * 0.48 && Math.abs(o.y - ny) < (o.h + h) * 0.48) && guard < 18) {
@@ -2720,7 +2696,6 @@
         guard++;
       }
 
-      // Expand target level if needed
       if (!isHorizontalReading()) {
         if (nx + w + 36 > targetLvl.x + targetLvl.w) targetLvl.w = Math.ceil((nx + w + 48 - targetLvl.x) / 20) * 20;
         if (ny + h + 24 > targetLvl.y + targetLvl.h) {
@@ -2811,9 +2786,10 @@
     pruneSelection();
     applyLanguageUI();
     syncCanvasSize();
-    invalidateBusRouteCache(); // Clear bus route cache for recalculation
+    invalidateBusRouteCache();
     $('#diagramTitleInput').value = state.title || '';
     svg.innerHTML = '';
+    svg.classList.toggle('panning', !!panDrag);
 
     const isEmpty = !state.nodes.length && !state.texts.length && !state.images.length;
     $('#emptyCanvasOverlay').classList.toggle('show', isEmpty);
@@ -2901,7 +2877,6 @@
         g.append(r);
         g.append(el('rect', { x: lvl.x, y: lvl.y, width: 8, height: effH, rx: 4, fill: lvl.color }));
 
-        // Drag reorder handle
         if (!lvl.locked) {
           const dragGrip = el('text', {
             class: 'level-drag-handle',
@@ -2935,7 +2910,6 @@
           g.append(renderLockBadge(lvl.x + effW - 28, lvl.y + 8));
         }
 
-        // Level resize handle (when not collapsed and not locked)
         if (!lvl.collapsed && !lvl.locked) {
           const rx = isHorizontalReading() ? lvl.x + effW : lvl.x + effW / 2;
           const ry = isHorizontalReading() ? lvl.y + effH / 2 : lvl.y + effH;
@@ -3011,7 +2985,6 @@
 
     const eg = el('g', { class: 'edges' });
 
-    // First, draw bus backbone lines
     const busGroups = analyzeBusGroups();
     const busBackbones = el('g', { class: 'bus-backbones' });
 
@@ -3024,74 +2997,57 @@
       if (!src) return;
 
       const srcCenter = itemCenter(src);
-      const preset = COLOR_PRESETS[state.theme] || COLOR_PRESETS.p1;
       const busColor = preset.edge;
 
       if (group.isVertFlow) {
-        // Vertical flow: draw trunk from source down, then horizontal bus line
-
-        // Use exact center X coordinate to ensure perfectly vertical line
         const trunkX = Math.round(srcCenter.x);
         const srcY = src.y + src.h;
         const busY = busLinePos.y;
 
-        // 1. Main trunk from source down to bus (perfectly vertical)
-        const trunkLine = el('line', {
+        busBackbones.append(el('line', {
           class: 'bus-trunk',
           x1: trunkX, y1: srcY,
           x2: trunkX, y2: busY,
           stroke: busColor,
           'stroke-width': 3,
           'stroke-linecap': 'round'
-        });
-        busBackbones.append(trunkLine);
+        }));
 
-        // 2. Horizontal bus line spanning all targets (perfectly horizontal)
-        const busLine = el('line', {
+        busBackbones.append(el('line', {
           class: 'bus-backbone',
           x1: busLinePos.x1, y1: busY,
           x2: busLinePos.x2, y2: busY,
           stroke: busColor,
           'stroke-width': 3,
           'stroke-linecap': 'round'
-        });
-        busBackbones.append(busLine);
-
+        }));
       } else {
-        // Horizontal flow: draw trunk from source right, then vertical bus line
-
-        // Use exact center Y coordinate to ensure perfectly horizontal line
         const trunkY = Math.round(srcCenter.y);
         const srcX = src.x + src.w;
         const busX = busLinePos.x;
 
-        // 1. Main trunk from source right to bus (perfectly horizontal)
-        const trunkLine = el('line', {
+        busBackbones.append(el('line', {
           class: 'bus-trunk',
           x1: srcX, y1: trunkY,
           x2: busX, y2: trunkY,
           stroke: busColor,
           'stroke-width': 3,
           'stroke-linecap': 'round'
-        });
-        busBackbones.append(trunkLine);
+        }));
 
-        // 2. Vertical bus line spanning all targets (perfectly vertical)
-        const busLine = el('line', {
+        busBackbones.append(el('line', {
           class: 'bus-backbone',
           x1: busX, y1: busLinePos.y1,
           x2: busX, y2: busLinePos.y2,
           stroke: busColor,
           'stroke-width': 3,
           'stroke-linecap': 'round'
-        });
-        busBackbones.append(busLine);
+        }));
       }
     });
 
     eg.append(busBackbones);
 
-    // Then draw individual edges (branches from bus to targets)
     state.edges.forEach((edge, i) => {
       const p = edgePath(edge);
       if (!p) return;
@@ -3231,7 +3187,6 @@
     });
     svg.append(eg);
 
-    // Suggested auto-connect preview (not yet in state.edges)
     if (pendingSuggestion) {
       const pNode = getNode(pendingSuggestion.selectedParentId);
       const cNode = getNode(pendingSuggestion.childId);
@@ -3586,7 +3541,6 @@
       setSingleSelection(kind, obj.id);
     }
 
-    // Collect movable items from selection
     const movableEntries = [];
     selectedItems.forEach(s => {
       if (s.type === 'node') {
@@ -3648,11 +3602,11 @@
       if (o.id === n.id || isNodeHiddenByCollapse(o)) continue;
       const oc = itemCenter(o);
       if (Math.abs(cx - oc.x) < 10) {
-        n.x = oc.x - n.w / 2;
+        n.x = Math.round(oc.x - n.w / 2);
         guides.push({ x1: oc.x, y1: 30, x2: oc.x, y2: canvasH - 30 });
       }
       if (Math.abs(cy - oc.y) < 10) {
-        n.y = oc.y - n.h / 2;
+        n.y = Math.round(oc.y - n.h / 2);
         guides.push({ x1: 30, y1: oc.y, x2: canvasW - 30, y2: oc.y });
       }
     }
@@ -3709,7 +3663,6 @@
       return true;
     }
 
-    // Suggest Only mode: show preview banner without mutating state.edges
     pendingSuggestion = {
       childId: n.id,
       candidateIds: ranked.map(x => x.id),
@@ -3776,6 +3729,11 @@
   };
 
   window.addEventListener('pointermove', ev => {
+    if (panDrag) {
+      wrap.scrollLeft = panDrag.scrollLeft - (ev.clientX - panDrag.clientX);
+      wrap.scrollTop = panDrag.scrollTop - (ev.clientY - panDrag.clientY);
+      return;
+    }
     if (edgeEndpointDrag) {
       const pt = svgPoint(ev);
       const ed = state.edges.find(x => x.id === edgeEndpointDrag.id);
@@ -3905,8 +3863,8 @@
     if (drag.entries.length === 1 && drag.entries[0].type === 'node') {
       const n = getNode(drag.entries[0].id);
       if (!n) return;
-      n.x = Math.max(36, Math.min(canvasW - n.w - 30, drag.entries[0].startX + dx));
-      n.y = Math.max(36 + titleOffset(), Math.min(canvasH - n.h - 30, drag.entries[0].startY + dy));
+      n.x = Math.round(Math.max(36, Math.min(canvasW - n.w - 30, drag.entries[0].startX + dx)));
+      n.y = Math.round(Math.max(36 + titleOffset(), Math.min(canvasH - n.h - 30, drag.entries[0].startY + dy)));
       snapNode(n);
       const lvl = findLevelFor(n);
       hoveredLevel = (lvl && !!state.settings.showLevels) ? lvl.id : null;
@@ -3917,20 +3875,20 @@
         if (ent.type === 'node') {
           const n = getNode(ent.id);
           if (n) {
-            n.x = Math.max(20, ent.startX + dx);
-            n.y = Math.max(20 + titleOffset(), ent.startY + dy);
+            n.x = Math.round(Math.max(20, ent.startX + dx));
+            n.y = Math.round(Math.max(20 + titleOffset(), ent.startY + dy));
           }
         } else if (ent.type === 'text') {
           const item = getTextItem(ent.id);
           if (item) {
-            item.x = Math.max(16, ent.startX + dx);
-            item.y = Math.max(16 + titleOffset(), ent.startY + dy);
+            item.x = Math.round(Math.max(16, ent.startX + dx));
+            item.y = Math.round(Math.max(16 + titleOffset(), ent.startY + dy));
           }
         } else if (ent.type === 'image') {
           const im = getImageItem(ent.id);
           if (im) {
-            im.x = Math.max(16, ent.startX + dx);
-            im.y = Math.max(16 + titleOffset(), ent.startY + dy);
+            im.x = Math.round(Math.max(16, ent.startX + dx));
+            im.y = Math.round(Math.max(16 + titleOffset(), ent.startY + dy));
           }
         }
       });
@@ -3940,6 +3898,11 @@
   });
 
   window.addEventListener('pointerup', () => {
+    if (panDrag) {
+      panDrag = null;
+      svg.classList.remove('panning');
+      return;
+    }
     if (edgeEndpointDrag) {
       const { before } = edgeEndpointDrag;
       edgeEndpointDrag = null;
@@ -4132,7 +4095,7 @@
     const isCircle = shape === 'connector';
     const n = {
       id: uid('n'), text: isCircle ? 'A' : (lang() === 'en' ? 'Process' : '新流程'),
-      x, y, w: isCircle ? 72 : 210, h: isCircle ? 72 : 80, angle: 0, shape,
+      x: Math.round(x), y: Math.round(y), w: isCircle ? 72 : 210, h: isCircle ? 72 : 80, angle: 0, shape,
       fill: lvl.color, gradient: true,
       stroke: preset.stroke, strokeWidth: 2, strokeStyle: 'solid',
       textColor: '#ffffff', fontSize: isCircle ? 16 : 18, level: lvl.id, locked: false
@@ -4400,7 +4363,6 @@
     }
   }
 
-  // Smart Auto Arrange
   function autoArrange(scope = 'all') {
     const targetLevels = scope === 'level'
       ? (() => {
@@ -4416,7 +4378,6 @@
     const pad = 44;
 
     commit(() => {
-      // Order nodes inside each level by parent barycenter to reduce edge crossings
       const nodeOrderScore = new Map();
       state.levels.forEach((lvl, lIdx) => {
         const lvlNodes = state.nodes.filter(n => n.level === lvl.id && !isNodeHiddenByCollapse(n));
@@ -4562,7 +4523,6 @@
     }, t('toastAligned'));
   }
 
-  // Internal Clipboard: Copy / Cut / Paste / Duplicate
   function buildClipboardPayloadFromSelection() {
     const nodeIds = new Set(selectedItems.filter(s => s.type === 'node').map(s => s.id));
     const textIds = new Set(selectedItems.filter(s => s.type === 'text').map(s => s.id));
@@ -4837,7 +4797,6 @@
       return;
     }
 
-    // Multi-selection Inspector
     if (selectedItems.length > 1) {
       const movable = getMovableSelectedObjects();
       const selNodes = selectedItems.filter(s => s.type === 'node').map(s => getNode(s.id)).filter(Boolean);
@@ -5658,8 +5617,17 @@
       connectSource = null;
       pendingSuggestion = null;
       if (mode === 'connect') mode = 'select';
-      const pt = svgPoint(ev);
-      marqueeDrag = { x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y };
+      if (ev.shiftKey) {
+        const pt = svgPoint(ev);
+        marqueeDrag = { x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y };
+      } else {
+        panDrag = {
+          clientX: ev.clientX,
+          clientY: ev.clientY,
+          scrollLeft: wrap.scrollLeft,
+          scrollTop: wrap.scrollTop
+        };
+      }
       svg.setPointerCapture?.(ev.pointerId);
       render();
     }
