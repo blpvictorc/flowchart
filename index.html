@@ -25,8 +25,9 @@
     header{
       height:56px;background:rgba(17,19,24,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
       color:#f8fafc;display:flex;align-items:center;padding:0 14px;gap:8px;
-      border-bottom:1px solid #232832;z-index:20
+      border-bottom:1px solid #232832;z-index:20;overflow-x:auto;overflow-y:hidden
     }
+    header::-webkit-scrollbar{height:3px}
     .brand{display:flex;align-items:center;gap:10px;flex-shrink:0}
     .logo{
       width:32px;height:32px;border-radius:10px;
@@ -226,7 +227,17 @@
     .toast.show{opacity:1;transform:translate(-50%,0)}
 
     svg{width:100%;height:100%;display:block;user-select:none;touch-action:none;cursor:grab}
-    svg.panning{cursor:grabbing}
+    svg.panning,svg.space-pan{cursor:grabbing}
+    svg.space-pan-ready{cursor:grab}
+    .inline-editor{
+      position:absolute;z-index:45;display:none;margin:0;padding:6px 8px;
+      border:2px solid #34d399;border-radius:10px;background:rgba(15,18,24,.96);
+      color:#f8fafc;outline:none;resize:none;overflow:auto;
+      box-shadow:0 14px 36px rgba(0,0,0,.6),0 0 0 3px rgba(52,211,153,.22);
+      font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans HK",sans-serif;
+      font-weight:700;line-height:1.25;text-align:center
+    }
+    .inline-editor.light-canvas{background:rgba(255,255,255,.97);color:#1e293b;box-shadow:0 12px 30px rgba(15,23,42,.22),0 0 0 3px rgba(16,185,129,.22)}
     .level-band{transition:.16s}
     .level-band.hover{stroke:#10b981;stroke-width:3;filter:url(#bandShadow)}
     .level-band.selected-band{stroke:#10b981;stroke-width:2.5}
@@ -490,7 +501,7 @@
             <button class="tool-btn" id="arrangeLevelBtn" type="button"><span>▤</span> <span data-i18n="arrangeLevelTool">排列目前 Level</span></button>
             <button class="tool-btn" id="arrangeAllBtn" type="button"><span>✨</span> <span data-i18n="arrangeAllTool">排列整張圖表</span></button>
             <button class="tool-btn" id="fitTool" type="button"><span>⊡</span> <span data-i18n="fitTool">顯示全圖</span> <span class="mini-key">F</span></button>
-            <button class="tool-btn" id="clearBtn" type="button" style="color:#b83c46;border-color:#efd3d6"><span>⌫</span> <span data-i18n="clearTool">清空所有</span></button>
+            <button class="tool-btn" id="clearBtn" type="button" style="color:#fca5a5;border-color:rgba(239,68,68,.38);background:rgba(239,68,68,.08)"><span>⌫</span> <span data-i18n="clearTool">清空所有</span></button>
           </div>
           <div class="shape-subhead" style="margin-top:10px"><span data-i18n="alignDistSection">多選對齊與分佈</span></div>
           <div class="align-grid">
@@ -518,10 +529,11 @@
 
       <div class="section">
         <div class="section-title" data-i18n="layoutSection">版面與智能輔助</div>
-        <div class="setting"><span data-i18n="showLevelsSwitch">顯示 Level 框線及標題</span><button class="switch" id="levelShowSwitch" type="button"></button></div>
-        <div class="setting"><span data-i18n="showLevelBgSwitch">顯示 Level 底色</span><button class="switch" id="levelBgSwitch" type="button"></button></div>
-        <div class="setting"><span data-i18n="snapSwitch">磁力吸附</span><button class="switch on" id="snapSwitch" type="button"></button></div>
-        <div class="setting"><span data-i18n="levelDetectSwitch">自動識別 Level</span><button class="switch on" id="levelSwitch" type="button"></button></div>
+        <div class="setting"><span data-i18n="showLevelsSwitch">顯示 Level 框線及標題</span><button class="switch" id="levelShowSwitch" type="button" role="switch" aria-checked="false"></button></div>
+        <div class="setting"><span data-i18n="showLevelBgSwitch">顯示 Level 底色</span><button class="switch" id="levelBgSwitch" type="button" role="switch" aria-checked="false"></button></div>
+        <div class="setting"><span data-i18n="snapSwitch">磁力吸附</span><button class="switch on" id="snapSwitch" type="button" role="switch" aria-checked="true"></button></div>
+        <div class="setting"><span data-i18n="levelDetectSwitch">自動識別 Level</span><button class="switch on" id="levelSwitch" type="button" role="switch" aria-checked="true"></button></div>
+        <div class="setting"><span data-i18n="cropExportSwitch">匯出自動裁切留白</span><button class="switch on" id="cropExportSwitch" type="button" role="switch" aria-checked="true"></button></div>
         <div class="setting">
           <span data-i18n="autoConnectModeLabel">跨 Level 自動連線</span>
           <select id="autoConnectModeSelect">
@@ -561,20 +573,21 @@
       </div>
 
       <div class="edge-float-bar" id="edgeFloatBar"></div>
+      <textarea class="inline-editor" id="inlineEditor" spellcheck="false"></textarea>
       <div class="status" id="status"></div>
       <div class="toast" id="toast"></div>
       <div class="zoom-bar">
-        <button id="zoomOut" type="button">−</button>
+        <button id="zoomOut" type="button" aria-label="Zoom out">−</button>
         <span class="zoom-label" id="zoomLabel">100%</span>
-        <button id="zoomIn" type="button">＋</button>
-        <button id="zoomFit" type="button">⌗</button>
+        <button id="zoomIn" type="button" aria-label="Zoom in">＋</button>
+        <button id="zoomFit" type="button" aria-label="Fit to view">⌗</button>
       </div>
     </section>
 
     <aside class="inspector" id="inspectorAside">
       <div class="section-title">
         <span data-i18n="inspectorTitle">屬性面板</span>
-        <button type="button" class="drawer-toggle-btn" id="inspectorCloseBtn" style="border:1px solid #dce3df;background:#f8faf9;border-radius:6px;padding:2px 7px;font-size:11px">✕</button>
+        <button type="button" class="drawer-toggle-btn" id="inspectorCloseBtn" aria-label="Close inspector" style="border:1px solid #364052;background:#1e232d;color:#e2e8f0;border-radius:6px;padding:2px 7px;font-size:11px">✕</button>
       </div>
       <div id="inspectorContent"></div>
     </aside>
@@ -661,10 +674,11 @@
       inspectorBtn: '屬性',
       addNodeBtn: '＋ 新增方塊',
       shapesSection: '流程圖形（19 種）',
+      emojiSectionLabel: 'Emoji 公仔',
       shapeSearchPlaceholder: '搜尋圖形名稱（中／英）...',
       recentShapesTitle: '最近使用',
       basicShapesTitle: '常用圖形',
-      moreShapesShow: '展開更多圖形（13 種）▼',
+      moreShapesShow: n => `展開更多圖形（${n} 種）▼`,
       moreShapesHide: '收起更多圖形 ▲',
       noShapesMatch: '找不到符合的圖形',
       toolsSection: '工具與排列',
@@ -692,6 +706,7 @@
       showLevelBgSwitch: '顯示 Level 底色',
       snapSwitch: '磁力吸附',
       levelDetectSwitch: '自動識別 Level',
+      cropExportSwitch: '匯出自動裁切留白',
       autoConnectModeLabel: '跨 Level 自動連線',
       autoModeSuggest: '僅建議',
       autoModeAuto: '自動接受最近',
@@ -723,6 +738,18 @@
       gradientLabel: '啟用漸變光澤效果',
       textColorLabel: '文字顏色',
       fontSizeLabel: '字體大小',
+      textVAlignLabel: '文字垂直對齊',
+      valignTop: '靠上',
+      valignMiddle: '置中',
+      valignBottom: '靠下',
+      layerOrderLabel: '圖層順序',
+      bringToFrontBtn: '置頂',
+      sendToBackBtn: '置底',
+      imgAboveNodesLabel: '將圖片置於流程方塊之上',
+      edgeGlowLabel: '連線發光效果',
+      edgeFloatLabel: '🏷 標籤',
+      exportBgWhite: '白底',
+      exportBgDark: '深灰底',
       widthLabel: '寬度',
       heightLabel: '高度',
       angleLabel: '旋轉角度 (°)',
@@ -832,6 +859,10 @@
       toastPasted: n => `已貼上 ${n} 個物件`,
       toastDuplicated: n => `已複製建立 ${n} 個物件`,
       toastSizeUpdated: '大小已更新',
+      toastTextUpdated: '文字已更新',
+      toastLayerUpdated: '圖層順序已更新',
+      toastStorageFull: '⚠️ 瀏覽器儲存空間不足（圖片過大），請下載 JSON 檔保存！',
+      toastSelectAll: n => `已全選 ${n} 個物件`,
       toastAngleUpdated: '旋轉角度已更新',
       toastPosUpdated: '位置已更新',
       toastLevelMovedAuto: '已識別新 Level 並自動連線',
@@ -858,16 +889,21 @@
       confirmMultiDel: n => `確定刪除已選取的 ${n} 個物件？（已鎖定物件會自動保留）`,
       shortcutsTitle: '鍵盤快捷鍵一覽',
       shortcutsList: [
-        ['拖拉空白處', '上下左右移動畫布 (Pan)'],
+        ['拖拉空白處 / Space + 拖拉 / 中鍵', '上下左右移動畫布 (Pan)'],
+        ['Ctrl / Cmd + 滑鼠滾輪', '以游標為中心縮放畫布'],
         ['Shift + 拖拉空白處', '框選多個物件'],
+        ['雙擊方塊 / 文字 / 連線', '畫布原地編輯文字 (Enter 確定)'],
+        ['方向鍵 / Shift + 方向鍵', '微調所選物件位置 (2px / 10px)'],
+        ['Ctrl / Cmd + A', '全選畫布可見物件'],
+        ['Ctrl / Cmd + S', '儲存目前專案'],
         ['V', '切換至選取及移動工具'],
         ['C', '切換至手動連線模式'],
         ['T', '新增自由文字方塊'],
-        ['I', '插入圖片'],
+        ['I', '插入圖片（亦支援 Ctrl+V 直接貼圖）'],
         ['F', '顯示全圖 (Fit to View)'],
         ['Shift + Click', '加入或移除多選物件'],
         ['Ctrl / Cmd + D', '複製所選物件 (Duplicate)'],
-        ['Ctrl / Cmd + C / X / V', '複製 / 剪下 / 貼上物件'],
+        ['Ctrl / Cmd + C / X / V', '複製 / 剪下 / 貼上（支援跨分頁及圖片）'],
         ['Ctrl / Cmd + Z / Y', '復原 / 重做'],
         ['Delete / Backspace', '刪除未鎖定的已選物件'],
         ['?', '開啟此快捷鍵說明'],
@@ -903,10 +939,11 @@
       inspectorBtn: 'Inspector',
       addNodeBtn: '＋ Add Shape',
       shapesSection: 'Flow Shapes (19)',
+      emojiSectionLabel: 'Emoji Stickers',
       shapeSearchPlaceholder: 'Search shapes (EN / CN)...',
       recentShapesTitle: 'Recent',
       basicShapesTitle: 'Basic Shapes',
-      moreShapesShow: 'More Shapes (13) ▼',
+      moreShapesShow: n => `More Shapes (${n}) ▼`,
       moreShapesHide: 'Hide More Shapes ▲',
       noShapesMatch: 'No matching shapes',
       toolsSection: 'Tools & Arrange',
@@ -934,6 +971,7 @@
       showLevelBgSwitch: 'Show Level Fill',
       snapSwitch: 'Snap Guides',
       levelDetectSwitch: 'Auto-Detect Level',
+      cropExportSwitch: 'Crop Export to Content',
       autoConnectModeLabel: 'Auto-Connect on Drop',
       autoModeSuggest: 'Suggest Only',
       autoModeAuto: 'Auto Accept Nearest',
@@ -965,6 +1003,18 @@
       gradientLabel: 'Enable Gradient Gloss',
       textColorLabel: 'Text Color',
       fontSizeLabel: 'Font Size',
+      textVAlignLabel: 'Text Vertical Align',
+      valignTop: 'Top',
+      valignMiddle: 'Middle',
+      valignBottom: 'Bottom',
+      layerOrderLabel: 'Layer Order',
+      bringToFrontBtn: 'Bring to Front',
+      sendToBackBtn: 'Send to Back',
+      imgAboveNodesLabel: 'Place Image Above Flow Shapes',
+      edgeGlowLabel: 'Connector Glow Effect',
+      edgeFloatLabel: '🏷 Label',
+      exportBgWhite: 'White',
+      exportBgDark: 'Dark',
       widthLabel: 'Width',
       heightLabel: 'Height',
       angleLabel: 'Rotation (°)',
@@ -1074,6 +1124,10 @@
       toastPasted: n => `Pasted ${n} item(s)`,
       toastDuplicated: n => `Duplicated ${n} item(s)`,
       toastSizeUpdated: 'Size updated',
+      toastTextUpdated: 'Text updated',
+      toastLayerUpdated: 'Layer order updated',
+      toastStorageFull: '⚠️ Browser storage quota exceeded (images too large). Please download JSON to save!',
+      toastSelectAll: n => `Selected all ${n} item(s)`,
       toastAngleUpdated: 'Rotation updated',
       toastPosUpdated: 'Position updated',
       toastLevelMovedAuto: 'Detected new Level and auto-connected',
@@ -1100,16 +1154,21 @@
       confirmMultiDel: n => `Delete ${n} selected item(s)? (Locked items will be skipped)`,
       shortcutsTitle: 'Keyboard Shortcuts',
       shortcutsList: [
-        ['Drag Empty Canvas', 'Pan canvas up / down / left / right'],
+        ['Drag Empty Canvas / Space+Drag / Middle-Click', 'Pan canvas up / down / left / right'],
+        ['Ctrl / Cmd + Mouse Wheel', 'Zoom canvas at cursor'],
         ['Shift + Drag Empty Canvas', 'Marquee multi-select'],
+        ['Double-Click Shape / Text / Link', 'Inline edit text directly on canvas'],
+        ['Arrow Keys / Shift + Arrow', 'Nudge selection (2px / 10px)'],
+        ['Ctrl / Cmd + A', 'Select all visible items'],
+        ['Ctrl / Cmd + S', 'Save current project'],
         ['V', 'Select & Move Tool'],
         ['C', 'Manual Connect Mode'],
         ['T', 'Add Free Text Box'],
-        ['I', 'Insert Image'],
+        ['I', 'Insert Image (or Ctrl+V to paste image)'],
         ['F', 'Fit to View'],
         ['Shift + Click', 'Add / Remove from Multi-Select'],
         ['Ctrl / Cmd + D', 'Duplicate Selected'],
-        ['Ctrl / Cmd + C / X / V', 'Copy / Cut / Paste'],
+        ['Ctrl / Cmd + C / X / V', 'Copy / Cut / Paste (cross-tab & images)'],
         ['Ctrl / Cmd + Z / Y', 'Undo / Redo'],
         ['Delete / Backspace', 'Delete unlocked selection'],
         ['?', 'Open Shortcuts Help'],
@@ -1206,8 +1265,10 @@
         autoConnectMode: 'suggest',
         showLevels: false,
         showLevelBg: false,
+        cropExport: true,
         grid: 20
       },
+      exportBg: 'white',
       levels: [
         { id: 'level1', name: 'LEVEL 1', x: 30, y: 38, w: 1340, h: 200, color: '#0f766e', soft: '#ecfdf5', collapsed: false, locked: false },
         { id: 'level2', name: 'LEVEL 2', x: 30, y: 270, w: 1340, h: 200, color: '#0284c7', soft: '#f0f9ff', collapsed: false, locked: false },
@@ -1245,7 +1306,13 @@
   let didMove = false;
   let pendingSuggestion = null;
   let internalClipboard = null;
+  let preferInternalClipboard = false;
   let pasteCount = 0;
+  let spacePressed = false;
+  let rafCanvasId = 0;
+  let storageQuotaExceeded = false;
+  let activeInlineEdit = null;
+  let lastAppliedLang = null;
 
   function lang() { return state.lang === 'en' ? 'en' : 'cn'; }
   function t(key) { return I18N[lang()][key]; }
@@ -1291,8 +1358,18 @@
   function getImageItem(id) { return state.images.find(im => im.id === id); }
   function getLevel(id) { return state.levels.find(l => l.id === id); }
   function levelIndex(id) { return state.levels.findIndex(l => l.id === id); }
+  // Legacy naming kept for JSON compatibility: internal 'vertical' = horizontal left-to-right reading
   function isHorizontalReading() { return state.orientation === 'vertical'; }
   function titleOffset() { return (state.title && state.title.trim()) ? 44 : 0; }
+
+  function syncExportBgFromState() {
+    exportBg = state.exportBg === 'dark' ? 'dark' : 'white';
+    shell.style.background = exportBg === 'dark' ? '#232834' : '#ffffff';
+    if ($('#exportBgWhiteBtn') && $('#exportBgDarkBtn')) {
+      $('#exportBgWhiteBtn').classList.toggle('active', exportBg === 'white');
+      $('#exportBgDarkBtn').classList.toggle('active', exportBg === 'dark');
+    }
+  }
 
   function isNodeHiddenByCollapse(n) {
     if (!n) return true;
@@ -1411,7 +1488,7 @@
     $('#langEnBtn').classList.toggle('active', lang() === 'en');
     $('#langCnBtn').classList.toggle('active', lang() === 'cn');
     $('#shapeSearchInput').placeholder = dict.shapeSearchPlaceholder;
-    if ($('#emojiSectionLabel')) $('#emojiSectionLabel').textContent = lang() === 'en' ? 'Emoji Stickers' : 'Emoji 公仔';
+    if ($('#emojiSectionLabel')) $('#emojiSectionLabel').textContent = dict.emojiSectionLabel;
 
     $$('[data-i18n]').forEach(node => {
       const k = node.getAttribute('data-i18n');
@@ -1443,11 +1520,12 @@
     $('#closeModal').textContent = dict.closeModalBtn;
     $('#importJson').textContent = dict.importJsonBtn;
     if ($('#exportBgWhiteBtn') && $('#exportBgDarkBtn')) {
-      $('#exportBgWhiteBtn').textContent = lang() === 'en' ? 'White' : '白底';
-      $('#exportBgDarkBtn').textContent = lang() === 'en' ? 'Dark' : '深灰底';
+      $('#exportBgWhiteBtn').textContent = dict.exportBgWhite;
+      $('#exportBgDarkBtn').textContent = dict.exportBgDark;
       $('#exportBgWhiteBtn').classList.toggle('active', exportBg === 'white');
       $('#exportBgDarkBtn').classList.toggle('active', exportBg === 'dark');
     }
+    lastAppliedLang = lang();
   }
 
   function renderShapeLibrary() {
@@ -1479,7 +1557,7 @@
       }
       html += `<div class="shape-subhead"><span>${esc(dict.basicShapesTitle)}</span></div>`;
       html += `<div class="shape-grid">${basics.map(makeBtnHtml).join('')}</div>`;
-      html += `<button type="button" class="more-shapes-btn" id="toggleMoreShapesBtn">${esc(uiPrefs.moreShapesOpen ? dict.moreShapesHide : dict.moreShapesShow)}</button>`;
+      html += `<button type="button" class="more-shapes-btn" id="toggleMoreShapesBtn">${esc(uiPrefs.moreShapesOpen ? dict.moreShapesHide : dict.moreShapesShow(extras.length))}</button>`;
       if (uiPrefs.moreShapesOpen) {
         html += `<div class="shape-grid" style="margin-top:6px">${extras.map(makeBtnHtml).join('')}</div>`;
       }
@@ -1507,11 +1585,17 @@
     return node;
   }
 
-  function snapshot() {
-    history.push(JSON.stringify(state));
-    if (history.length > 80) history.shift();
+  function pushHistory(snapStr) {
+    if (!snapStr) return;
+    history.push(snapStr);
+    const maxLen = snapStr.length > 400000 ? 15 : 80;
+    while (history.length > maxLen) history.shift();
     future = [];
     updateUndo();
+  }
+
+  function snapshot() {
+    pushHistory(JSON.stringify(state));
   }
 
   function commit(mutator, msg) {
@@ -1524,12 +1608,16 @@
 
   function undo() {
     if (!history.length) return;
+    closeInlineEditor(false);
     future.push(JSON.stringify(state));
     state = normalizeStateData(JSON.parse(history.pop()));
+    syncExportBgFromState();
     selectedItems = [];
     connectSource = null;
     pendingSuggestion = null;
     persist();
+    applyLanguageUI();
+    renderShapeLibrary();
     render();
     updateUndo();
     toast(t('toastUndo'));
@@ -1537,12 +1625,16 @@
 
   function redo() {
     if (!future.length) return;
+    closeInlineEditor(false);
     history.push(JSON.stringify(state));
     state = normalizeStateData(JSON.parse(future.pop()));
+    syncExportBgFromState();
     selectedItems = [];
     connectSource = null;
     pendingSuggestion = null;
     persist();
+    applyLanguageUI();
+    renderShapeLibrary();
     render();
     updateUndo();
     toast(t('toastRedo'));
@@ -1553,10 +1645,18 @@
     $('#redoBtn').disabled = !future.length;
   }
 
-  function persist() {
+  function persist(showWarning = true) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (e) {}
+      storageQuotaExceeded = false;
+      return true;
+    } catch (e) {
+      if (!storageQuotaExceeded && showWarning) {
+        toast(t('toastStorageFull'));
+      }
+      storageQuotaExceeded = true;
+      return false;
+    }
   }
 
   function toast(msg) {
@@ -1907,24 +2007,82 @@
     return el('rect', { ...common, x, y, width: w, height: h, rx });
   }
 
-  function textLines(text, max = 24, maxLines = 4) {
+  function charVisualUnits(ch) {
+    const code = ch.codePointAt(0) || 0;
+    if (
+      (code >= 0x2E80 && code <= 0x9FFF) ||
+      (code >= 0xAC00 && code <= 0xD7AF) ||
+      (code >= 0xF900 && code <= 0xFAFF) ||
+      (code >= 0xFF00 && code <= 0xFFEF) ||
+      code >= 0x1F300
+    ) {
+      return 1.85;
+    }
+    return /[A-ZMW@]/.test(ch) ? 1.15 : /[ilI1.,;:'"!|]/.test(ch) ? 0.55 : 1;
+  }
+
+  function strVisualUnits(str) {
+    let sum = 0;
+    for (const ch of str) sum += charVisualUnits(ch);
+    return sum;
+  }
+
+  function textLines(text, maxUnits = 24, maxLines = 4) {
+    const limit = Math.max(4, maxUnits);
     const rawLines = String(text || '').split('\n');
     const lines = [];
+
     for (const raw of rawLines) {
-      const words = raw.split(/\s+/).filter(Boolean);
-      if (!words.length) { lines.push(''); continue; }
+      if (!raw.length) { lines.push(''); continue; }
+      // Tokenize into Latin/numeric words, whitespace, or individual CJK/wide characters
+      const tokens = raw.match(/[A-Za-z0-9_./:@#+-]+|\s+|./gu) || [];
       let line = '';
-      for (const w of words) {
-        if ((line + ' ' + w).trim().length > max && line) {
-          lines.push(line);
-          line = w;
+      let lineUnits = 0;
+
+      for (const tok of tokens) {
+        if (/^\s+$/.test(tok)) {
+          if (line && lineUnits + 0.5 <= limit) {
+            line += ' ';
+            lineUnits += 0.5;
+          }
+          continue;
+        }
+        const tokUnits = strVisualUnits(tok);
+        if (line && lineUnits + tokUnits > limit) {
+          lines.push(line.trimEnd());
+          line = '';
+          lineUnits = 0;
+        }
+        // Break overly long single token character-by-character
+        if (tokUnits > limit) {
+          for (const ch of tok) {
+            const cu = charVisualUnits(ch);
+            if (line && lineUnits + cu > limit) {
+              lines.push(line.trimEnd());
+              line = ch;
+              lineUnits = cu;
+            } else {
+              line += ch;
+              lineUnits += cu;
+            }
+          }
         } else {
-          line = (line + ' ' + w).trim();
+          line += tok;
+          lineUnits += tokUnits;
         }
       }
-      if (line) lines.push(line);
+      if (line) lines.push(line.trimEnd());
     }
-    return lines.slice(0, maxLines);
+
+    if (lines.length <= maxLines) return lines;
+    const clipped = lines.slice(0, maxLines);
+    let last = clipped[maxLines - 1] || '';
+    const chars = [...last];
+    while (chars.length > 1 && strVisualUnits(chars.join('')) + 1.2 > limit) {
+      chars.pop();
+    }
+    clipped[maxLines - 1] = chars.join('').trimEnd() + '…';
+    return clipped;
   }
 
   function nodePorts(n) {
@@ -2195,29 +2353,36 @@
     const aIsVert = (infoA.side === 't' || infoA.side === 'b');
     const bIsVert = (infoB.side === 't' || infoB.side === 'b');
 
-    // Straighten near-collinear vertical/horizontal connections so slight 1-12px misalignments never create a tiny kink
+    const allObstacles = state.nodes.filter(n => !isNodeHiddenByCollapse(n));
+    const otherObstacles = allObstacles.filter(n => n.id !== a.id && n.id !== b.id);
+
+    // Straighten near-collinear vertical/horizontal connections only when clear of obstacles
     if (sameSideEdges.length <= 1 && manualOffset === 0) {
       if (aIsVert && bIsVert && Math.abs(p1.x - p2.x) <= 12) {
         const alignX = Math.round((p1.x + p2.x) / 2);
         const alignedP1 = { x: alignX, y: p1.y };
         const alignedP2 = { x: alignX, y: p2.y };
-        return { pts: [alignedP1, alignedP2], p1: alignedP1, p2: alignedP2, infoA, infoB };
+        if (!polylineHitsObstacles([alignedP1, alignedP2], otherObstacles)) {
+          return { pts: [alignedP1, alignedP2], p1: alignedP1, p2: alignedP2, infoA, infoB };
+        }
       }
       if (!aIsVert && !bIsVert && Math.abs(p1.y - p2.y) <= 12) {
         const alignY = Math.round((p1.y + p2.y) / 2);
         const alignedP1 = { x: p1.x, y: alignY };
         const alignedP2 = { x: p2.x, y: alignY };
-        return { pts: [alignedP1, alignedP2], p1: alignedP1, p2: alignedP2, infoA, infoB };
+        if (!polylineHitsObstacles([alignedP1, alignedP2], otherObstacles)) {
+          return { pts: [alignedP1, alignedP2], p1: alignedP1, p2: alignedP2, infoA, infoB };
+        }
       }
     }
 
-    const stub = 26;
+    const axisGap = aIsVert && bIsVert
+      ? Math.abs(p2.y - p1.y)
+      : (!aIsVert && !bIsVert ? Math.abs(p2.x - p1.x) : 999);
+    const stub = Math.min(26, Math.max(10, Math.floor(axisGap * 0.35)));
     const dirVec = { t: { x: 0, y: -1 }, b: { x: 0, y: 1 }, l: { x: -1, y: 0 }, r: { x: 1, y: 0 } };
     const s1 = { x: p1.x + dirVec[infoA.side].x * stub, y: p1.y + dirVec[infoA.side].y * stub };
     const s2 = { x: p2.x + dirVec[infoB.side].x * stub, y: p2.y + dirVec[infoB.side].y * stub };
-
-    const allObstacles = state.nodes.filter(n => !isNodeHiddenByCollapse(n));
-    const otherObstacles = allObstacles.filter(n => n.id !== a.id && n.id !== b.id);
 
     if (aIsVert !== bIsVert) {
       if (aIsVert) {
@@ -2280,68 +2445,80 @@
     return { pts: primaryPts, p1, p2, infoA, infoB };
   }
 
+  function isBusEligibleEdge(e) {
+    if ((e.routing || 'orthogonal') !== 'orthogonal') return false;
+    if (Number(e.midOffset || 0) !== 0) return false;
+    if ((e.sourcePort && e.sourcePort !== 'auto') || (e.targetPort && e.targetPort !== 'auto')) return false;
+    if (e.sourceAnchor || e.targetAnchor) return false;
+    if (e.arrow === 'both') return false;
+    const src = getNode(e.source);
+    const tgt = getNode(e.target);
+    if (!src || !tgt || isNodeHiddenByCollapse(src) || isNodeHiddenByCollapse(tgt)) return false;
+    if (Number(src.angle || 0) !== 0 || Number(tgt.angle || 0) !== 0) return false;
+    return true;
+  }
+
   function analyzeBusGroups() {
     const groups = [];
     const processed = new Set();
 
     state.edges.forEach(edge => {
-      if (processed.has(edge.id)) return;
-      if ((edge.routing || 'orthogonal') !== 'orthogonal') return;
+      if (processed.has(edge.id) || !isBusEligibleEdge(edge)) return;
 
       const src = getNode(edge.source);
       const tgt = getNode(edge.target);
-      if (!src || !tgt) return;
-
       const srcLvl = levelIndex(src.level);
       const tgtLvl = levelIndex(tgt.level);
+      // Only merge forward edges into the immediate next level
+      if (tgtLvl !== srcLvl + 1) return;
+
+      const isVertFlow = !isHorizontalReading();
+      // Ensure geometric forward direction matches level order
+      if (isVertFlow && tgt.y <= src.y + src.h + 16) return;
+      if (!isVertFlow && tgt.x <= src.x + src.w + 16) return;
 
       const siblings = state.edges.filter(e => {
-        if (e.id === edge.id || processed.has(e.id)) return false;
-        if ((e.routing || 'orthogonal') !== 'orthogonal') return false;
+        if (e.id === edge.id || processed.has(e.id) || !isBusEligibleEdge(e)) return false;
         if (e.source !== edge.source) return false;
-
+        if ((e.color || '') !== (edge.color || '') || (e.style || 'solid') !== (edge.style || 'solid') || (e.width || 3) !== (edge.width || 3)) return false;
         const eTgt = getNode(e.target);
         if (!eTgt) return false;
-
-        const eTgtLvl = levelIndex(eTgt.level);
-        return eTgtLvl === tgtLvl;
+        if (levelIndex(eTgt.level) !== tgtLvl) return false;
+        if (isVertFlow && eTgt.y <= src.y + src.h + 16) return false;
+        if (!isVertFlow && eTgt.x <= src.x + src.w + 16) return false;
+        return true;
       });
 
       if (siblings.length === 0) return;
 
       const allEdges = [edge, ...siblings];
-      if (allEdges.length < 2) return;
-      if (Math.abs(tgtLvl - srcLvl) !== 1) return;
-
       const targets = allEdges.map(e => getNode(e.target)).filter(Boolean);
-      const isVertFlow = !isHorizontalReading();
 
       let canMerge = false;
       let spread = 0;
 
       if (isVertFlow) {
         const xs = targets.map(t => t.x + t.w / 2);
-        const minX = Math.min(...xs);
-        const maxX = Math.max(...xs);
-        spread = maxX - minX;
-        canMerge = spread > 100 && spread < 1200;
+        spread = Math.max(...xs) - Math.min(...xs);
+        canMerge = spread > 60 && spread < 1600;
       } else {
         const ys = targets.map(t => t.y + t.h / 2);
-        const minY = Math.min(...ys);
-        const maxY = Math.max(...ys);
-        spread = maxY - minY;
-        canMerge = spread > 80 && spread < 900;
+        spread = Math.max(...ys) - Math.min(...ys);
+        canMerge = spread > 50 && spread < 1200;
       }
 
       if (canMerge) {
-        const group = {
+        groups.push({
           source: edge.source,
           edges: allEdges,
-          targets: targets,
+          targets,
           isVertFlow,
-          spread
-        };
-        groups.push(group);
+          spread,
+          color: edge.color,
+          style: edge.style || 'solid',
+          width: edge.width || 3,
+          glow: edge.glow !== false
+        });
         allEdges.forEach(e => processed.add(e.id));
       }
     });
@@ -2361,40 +2538,42 @@
 
     if (isVertFlow) {
       const srcBottom = src.y + src.h;
-      const targetTops = targets.map(t => t.y);
-      const minTargetTop = Math.min(...targetTops);
+      const minTargetTop = Math.min(...targets.map(t => t.y));
       const gap = minTargetTop - srcBottom;
-      const busY = Math.round(srcBottom + Math.max(40, gap * 0.4));
+      if (gap < 16) return null;
+      const busY = Math.round(srcBottom + Math.min(gap - 12, Math.max(20, gap * 0.45)));
 
-      const targetXs = targets.map(t => Math.round(t.x + t.w / 2)).sort((a, b) => a - b);
-      const minX = targetXs[0];
-      const maxX = targetXs[targetXs.length - 1];
+      const mainTrunkX = Math.round(srcCenter.x);
+      const targetXs = targets.map(t => Math.round(t.x + t.w / 2));
+      const minX = Math.min(mainTrunkX, ...targetXs);
+      const maxX = Math.max(mainTrunkX, ...targetXs);
 
       busLinePos = {
         x1: minX,
         x2: maxX,
         y: busY,
         srcStubY: srcBottom + 26,
-        mainTrunkX: Math.round(srcCenter.x),
+        mainTrunkX,
         isBusRoute: true
       };
     } else {
       const srcRight = src.x + src.w;
-      const targetLefts = targets.map(t => t.x);
-      const minTargetLeft = Math.min(...targetLefts);
+      const minTargetLeft = Math.min(...targets.map(t => t.x));
       const gap = minTargetLeft - srcRight;
-      const busX = Math.round(srcRight + Math.max(40, gap * 0.4));
+      if (gap < 16) return null;
+      const busX = Math.round(srcRight + Math.min(gap - 12, Math.max(20, gap * 0.45)));
 
-      const targetYs = targets.map(t => Math.round(t.y + t.h / 2)).sort((a, b) => a - b);
-      const minY = targetYs[0];
-      const maxY = targetYs[targetYs.length - 1];
+      const mainTrunkY = Math.round(srcCenter.y);
+      const targetYs = targets.map(t => Math.round(t.y + t.h / 2));
+      const minY = Math.min(mainTrunkY, ...targetYs);
+      const maxY = Math.max(mainTrunkY, ...targetYs);
 
       busLinePos = {
         y1: minY,
         y2: maxY,
         x: busX,
         srcStubX: srcRight + 26,
-        mainTrunkY: Math.round(srcCenter.y),
+        mainTrunkY,
         isBusRoute: true
       };
     }
@@ -2494,27 +2673,32 @@
   }
 
   let cachedBusRoutes = null;
+  let cachedBusDataList = null;
+
+  function ensureBusRouteCache() {
+    if (cachedBusRoutes && cachedBusDataList) return;
+    const groups = analyzeBusGroups();
+    cachedBusRoutes = new Map();
+    cachedBusDataList = [];
+    groups.forEach(group => {
+      const busData = computeBusRoute(group);
+      if (busData) {
+        cachedBusDataList.push(busData);
+        busData.routes.forEach(route => {
+          cachedBusRoutes.set(route.edge.id, route);
+        });
+      }
+    });
+  }
 
   function getEdgeBusRoute(edge) {
-    if (!cachedBusRoutes) {
-      const groups = analyzeBusGroups();
-      cachedBusRoutes = new Map();
-
-      groups.forEach(group => {
-        const busData = computeBusRoute(group);
-        if (busData) {
-          busData.routes.forEach(route => {
-            cachedBusRoutes.set(route.edge.id, route);
-          });
-        }
-      });
-    }
-
+    ensureBusRouteCache();
     return cachedBusRoutes.get(edge.id);
   }
 
   function invalidateBusRouteCache() {
     cachedBusRoutes = null;
+    cachedBusDataList = null;
   }
 
   function createResizeHandle(kind, id, x, y) {
@@ -2782,14 +2966,109 @@
     parentG.append(wrapG);
   }
 
-  function render() {
-    pruneSelection();
-    applyLanguageUI();
+  function reverseEdge(edge) {
+    if (!edge) return;
+    commit(() => {
+      const tmpNode = edge.source;
+      edge.source = edge.target;
+      edge.target = tmpNode;
+
+      const tmpPort = edge.sourcePort || 'auto';
+      edge.sourcePort = edge.targetPort || 'auto';
+      edge.targetPort = tmpPort;
+
+      const tmpAnchor = edge.sourceAnchor || null;
+      edge.sourceAnchor = edge.targetAnchor || null;
+      edge.targetAnchor = tmpAnchor;
+    }, t('toastEdgeReversed'));
+  }
+
+  function closeInlineEditor(save = true) {
+    const ed = $('#inlineEditor');
+    if (!ed || !activeInlineEdit) return;
+    const ctx = activeInlineEdit;
+    activeInlineEdit = null;
+    ed.style.display = 'none';
+    const val = ed.value;
+    if (save && ctx.onSave) ctx.onSave(val);
+  }
+
+  function openInlineEditor({ x, y, w, h, value, fontSize = 15, align = 'center', singleLine = false, onSave }) {
+    closeInlineEditor(true);
+    const ed = $('#inlineEditor');
+    if (!ed) return;
+    const wrapRect = wrap.getBoundingClientRect();
+    const shellRect = shell.getBoundingClientRect();
+    const left = (shellRect.left - wrapRect.left) + x * zoom;
+    const top = (shellRect.top - wrapRect.top) + y * zoom;
+    const boxW = Math.max(120, Math.round(w * zoom));
+    const boxH = Math.max(singleLine ? 34 : 52, Math.round(h * zoom));
+
+    ed.value = value ?? '';
+    ed.style.left = Math.max(8, Math.min(wrap.clientWidth - boxW - 8, left)) + 'px';
+    ed.style.top = Math.max(8, Math.min(wrap.clientHeight - boxH - 8, top)) + 'px';
+    ed.style.width = boxW + 'px';
+    ed.style.height = boxH + 'px';
+    ed.style.fontSize = Math.max(12, Math.min(28, Math.round(fontSize * zoom))) + 'px';
+    ed.style.textAlign = align;
+    ed.classList.toggle('light-canvas', exportBg === 'white');
+    ed.style.display = 'block';
+
+    activeInlineEdit = { singleLine, onSave };
+    ed.focus();
+    ed.select();
+  }
+
+  function buildImageGroupElement(im) {
+    const isSel = isSelected('image', im.id);
+    const angle = Number(im.angle || 0);
+    const c = itemCenter(im);
+    const rotAttr = angle ? `rotate(${angle} ${c.x} ${c.y})` : null;
+
+    const g = el('g', {
+      class: 'image-item-group' + (isSel ? ' selected' : '') + (im.locked ? ' locked' : '') + (drag?.ids?.includes(im.id) ? ' dragging' : ''),
+      'data-image-id': im.id
+    });
+    const bodyG = el('g', rotAttr ? { transform: rotAttr } : {});
+    bodyG.append(el('rect', {
+      class: 'image-frame', x: im.x - 2, y: im.y - 2, width: im.w + 4, height: im.h + 4, rx: 8
+    }));
+    const svgImg = el('image', {
+      x: im.x, y: im.y, width: im.w, height: im.h,
+      href: im.src, preserveAspectRatio: 'none', style: 'pointer-events:none'
+    });
+    svgImg.setAttributeNS('http://www.w3.org/1999/xlink', 'href', im.src);
+    bodyG.append(svgImg);
+    g.append(bodyG);
+
+    if (im.locked) g.append(renderLockBadge(im.x + im.w - 20, im.y + 4));
+
+    if (isSel && !im.locked && selectedItems.length === 1) {
+      const cornerPt = rotatePoint({ x: im.x + im.w, y: im.y + im.h }, c, angle);
+      g.append(createResizeHandle('image', im.id, cornerPt.x, cornerPt.y));
+      g.append(createRotateHandle('image', im.id, im));
+    }
+    g.addEventListener('pointerdown', ev => {
+      if (spacePressed || ev.button === 1) return;
+      itemPointerDown(ev, 'image', im);
+    });
+    return g;
+  }
+
+  function scheduleCanvasRender() {
+    if (rafCanvasId) return;
+    rafCanvasId = requestAnimationFrame(() => {
+      rafCanvasId = 0;
+      renderCanvasOnly();
+    });
+  }
+
+  function renderCanvasOnly() {
     syncCanvasSize();
     invalidateBusRouteCache();
-    $('#diagramTitleInput').value = state.title || '';
     svg.innerHTML = '';
     svg.classList.toggle('panning', !!panDrag);
+    svg.classList.toggle('space-pan-ready', spacePressed && !panDrag);
 
     const isEmpty = !state.nodes.length && !state.texts.length && !state.images.length;
     $('#emptyCanvasOverlay').classList.toggle('show', isEmpty);
@@ -2813,6 +3092,17 @@
     const softCardShadow = el('filter', { id: 'softCardShadow', x: '-20%', y: '-20%', width: '140%', height: '140%' });
     softCardShadow.innerHTML = '<feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0f241c" flood-opacity=".10"/>';
     defs.append(softCardShadow);
+
+    const edgeGlowFilter = el('filter', {
+      id: 'edgeGlow',
+      filterUnits: 'userSpaceOnUse',
+      x: -40,
+      y: -40,
+      width: canvasW + 80,
+      height: canvasH + 80
+    });
+    edgeGlowFilter.innerHTML = '<feGaussianBlur in="SourceGraphic" stdDeviation="2.4" result="blur"/><feComponentTransfer in="blur" result="softBlur"><feFuncA type="linear" slope="0.55"/></feComponentTransfer><feMerge><feMergeNode in="softBlur"/><feMergeNode in="SourceGraphic"/></feMerge>';
+    defs.append(edgeGlowFilter);
 
     state.nodes.forEach((n, idx) => {
       const grad = el('linearGradient', { id: `luxGrad-${idx}`, x1: '0%', y1: '0%', x2: '100%', y2: '100%' });
@@ -2869,8 +3159,8 @@
           x: lvl.x, y: lvl.y, width: effW, height: effH, rx: 16,
           fill: showBg ? lvl.soft : 'transparent',
           stroke: lvl.color,
-          'stroke-opacity': showBg ? .55 : .55,
-          'fill-opacity': showBg ? .14 : 0,
+          'stroke-opacity': .55,
+          'fill-opacity': showBg ? (isLightCanvas ? .55 : .14) : 0,
           'stroke-width': isLvlSel ? 2.5 : 1.5,
           'stroke-dasharray': showBg ? '' : '6 4'
         });
@@ -2887,6 +3177,7 @@
             'font-weight': 800
           }, '⋮⋮');
           dragGrip.addEventListener('pointerdown', ev => {
+            if (spacePressed || ev.button === 1) return;
             ev.stopPropagation();
             const pt = svgPoint(ev);
             levelReorderDrag = { id: lvl.id, startX: pt.x, startY: pt.y };
@@ -2919,6 +3210,7 @@
             style: `cursor:${isHorizontalReading() ? 'ew-resize' : 'ns-resize'}`
           });
           lrh.addEventListener('pointerdown', ev => {
+            if (spacePressed || ev.button === 1) return;
             ev.stopPropagation();
             const pt = svgPoint(ev);
             levelResizeDrag = {
@@ -2935,10 +3227,29 @@
           g.append(lrh);
         }
 
-        g.addEventListener('click', ev => {
+        // Allow panning & Shift+marquee on level background; select level only on clean click
+        g.addEventListener('pointerdown', ev => {
+          if (spacePressed || ev.button === 1) return;
           ev.stopPropagation();
-          setSingleSelection('level', lvl.id);
-          render();
+          connectSource = null;
+          pendingSuggestion = null;
+          if (mode === 'connect') mode = 'select';
+          if (ev.shiftKey) {
+            const pt = svgPoint(ev);
+            marqueeDrag = { x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y };
+            svg.setPointerCapture?.(ev.pointerId);
+            scheduleCanvasRender();
+          } else {
+            panDrag = {
+              clientX: ev.clientX,
+              clientY: ev.clientY,
+              scrollLeft: wrap.scrollLeft,
+              scrollTop: wrap.scrollTop,
+              moved: false,
+              levelClickId: lvl.id
+            };
+            svg.setPointerCapture?.(ev.pointerId);
+          }
         });
         g.addEventListener('dblclick', ev => {
           ev.stopPropagation();
@@ -2948,56 +3259,34 @@
       });
     }
 
-    const ig = el('g', { class: 'images-layer' });
-    state.images.forEach(im => {
-      const isSel = isSelected('image', im.id);
-      const angle = Number(im.angle || 0);
-      const c = itemCenter(im);
-      const rotAttr = angle ? `rotate(${angle} ${c.x} ${c.y})` : null;
-
-      const g = el('g', {
-        class: 'image-item-group' + (isSel ? ' selected' : '') + (im.locked ? ' locked' : '') + (drag?.kind === 'image' && drag.id === im.id ? ' dragging' : ''),
-        'data-image-id': im.id
-      });
-      const bodyG = el('g', rotAttr ? { transform: rotAttr } : {});
-      bodyG.append(el('rect', {
-        class: 'image-frame', x: im.x - 2, y: im.y - 2, width: im.w + 4, height: im.h + 4, rx: 8
-      }));
-      const svgImg = el('image', {
-        x: im.x, y: im.y, width: im.w, height: im.h,
-        href: im.src, preserveAspectRatio: 'none', style: 'pointer-events:none'
-      });
-      svgImg.setAttributeNS('http://www.w3.org/1999/xlink', 'href', im.src);
-      bodyG.append(svgImg);
-      g.append(bodyG);
-
-      if (im.locked) g.append(renderLockBadge(im.x + im.w - 20, im.y + 4));
-
-      if (isSel && !im.locked && selectedItems.length === 1) {
-        const cornerPt = rotatePoint({ x: im.x + im.w, y: im.y + im.h }, c, angle);
-        g.append(createResizeHandle('image', im.id, cornerPt.x, cornerPt.y));
-        g.append(createRotateHandle('image', im.id, im));
-      }
-      g.addEventListener('pointerdown', ev => itemPointerDown(ev, 'image', im));
-      ig.append(g);
-    });
-    svg.append(ig);
+    // Images placed behind nodes/edges
+    const igBack = el('g', { class: 'images-layer images-layer-back' });
+    state.images.filter(im => !im.aboveNodes).forEach(im => igBack.append(buildImageGroupElement(im)));
+    svg.append(igBack);
 
     const eg = el('g', { class: 'edges' });
 
-    const busGroups = analyzeBusGroups();
+    ensureBusRouteCache();
     const busBackbones = el('g', { class: 'bus-backbones' });
 
-    busGroups.forEach(group => {
-      const busData = computeBusRoute(group);
-      if (!busData) return;
-
-      const { busLinePos } = busData;
+    (cachedBusDataList || []).forEach(busData => {
+      const { group, busLinePos } = busData;
       const src = getNode(group.source);
       if (!src) return;
 
       const srcCenter = itemCenter(src);
-      const busColor = preset.edge;
+      const busColor = group.color || preset.edge;
+      const busWidth = group.width || 3;
+      const busDash = group.style === 'dashed' ? '9 7' : group.style === 'dotted' ? '2 7' : '';
+      const busFilter = group.glow ? 'url(#edgeGlow)' : '';
+
+      const lineCommon = {
+        stroke: busColor,
+        'stroke-width': busWidth,
+        'stroke-linecap': 'round',
+        'stroke-dasharray': busDash
+      };
+      if (busFilter) lineCommon.filter = busFilter;
 
       if (group.isVertFlow) {
         const trunkX = Math.round(srcCenter.x);
@@ -3006,20 +3295,14 @@
 
         busBackbones.append(el('line', {
           class: 'bus-trunk',
-          x1: trunkX, y1: srcY,
-          x2: trunkX, y2: busY,
-          stroke: busColor,
-          'stroke-width': 3,
-          'stroke-linecap': 'round'
+          x1: trunkX, y1: srcY, x2: trunkX, y2: busY,
+          ...lineCommon
         }));
 
         busBackbones.append(el('line', {
           class: 'bus-backbone',
-          x1: busLinePos.x1, y1: busY,
-          x2: busLinePos.x2, y2: busY,
-          stroke: busColor,
-          'stroke-width': 3,
-          'stroke-linecap': 'round'
+          x1: busLinePos.x1, y1: busY, x2: busLinePos.x2, y2: busY,
+          ...lineCommon
         }));
       } else {
         const trunkY = Math.round(srcCenter.y);
@@ -3028,20 +3311,14 @@
 
         busBackbones.append(el('line', {
           class: 'bus-trunk',
-          x1: srcX, y1: trunkY,
-          x2: busX, y2: trunkY,
-          stroke: busColor,
-          'stroke-width': 3,
-          'stroke-linecap': 'round'
+          x1: srcX, y1: trunkY, x2: busX, y2: trunkY,
+          ...lineCommon
         }));
 
         busBackbones.append(el('line', {
           class: 'bus-backbone',
-          x1: busX, y1: busLinePos.y1,
-          x2: busX, y2: busLinePos.y2,
-          stroke: busColor,
-          'stroke-width': 3,
-          'stroke-linecap': 'round'
+          x1: busX, y1: busLinePos.y1, x2: busX, y2: busLinePos.y2,
+          ...lineCommon
         }));
       }
     });
@@ -3059,15 +3336,17 @@
       if (edge.arrow === 'both') markers['marker-start'] = `url(#arrowStart-${i})`;
 
       const hit = el('path', { class: 'edge-hit', d: p.d, fill: 'none', stroke: 'transparent', 'stroke-width': 18 });
-      const line = el('path', {
+      const lineAttrs = {
         class: 'edge-line', d: p.d, fill: 'none', stroke: edge.color,
         'stroke-width': edge.width || 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
         'stroke-dasharray': dash, ...markers
-      });
+      };
+      if (edge.glow !== false && !isSel) lineAttrs.filter = 'url(#edgeGlow)';
+      const line = el('path', lineAttrs);
       g.append(hit, line);
 
       if (edge.label) {
-        const w = Math.max(64, edge.label.length * 8.2 + 24);
+        const w = Math.max(64, Math.ceil(strVisualUnits(edge.label) * 7.6) + 24);
         const pillFill = edge.color || '#17a88b';
         const pillBg = el('rect', {
           class: 'edge-pill-bg',
@@ -3085,12 +3364,17 @@
 
       g.addEventListener('dblclick', ev => {
         ev.stopPropagation();
-        openTextEditModal(t('edgeLabelInput'), edge.label || '', nextVal => {
-          commit(() => { edge.label = nextVal.trim(); });
+        openInlineEditor({
+          x: p.mid.x - 80, y: p.mid.y - 18, w: 160, h: 36,
+          value: edge.label || '', fontSize: 13, align: 'center', singleLine: true,
+          onSave: nextVal => {
+            const trimmed = nextVal.trim();
+            if (trimmed !== (edge.label || '')) commit(() => { edge.label = trimmed; }, t('toastTextUpdated'));
+          }
         });
       });
 
-      if ((edge.routing || 'curve') === 'orthogonal' && Array.isArray(p.pts) && p.pts.length >= 4) {
+      if ((edge.routing || 'orthogonal') === 'orthogonal' && Array.isArray(p.pts) && p.pts.length >= 4) {
         for (let si = 1; si < p.pts.length - 2; si++) {
           const aPt = p.pts[si];
           const bPt = p.pts[si + 1];
@@ -3103,6 +3387,7 @@
             style: `cursor:${isVertSeg ? 'ew-resize' : 'ns-resize'}`
           });
           segHit.addEventListener('pointerdown', ev => {
+            if (spacePressed || ev.button === 1) return;
             ev.stopPropagation();
             if (!isSelected('edge', edge.id)) setSingleSelection('edge', edge.id);
             const pt = svgPoint(ev);
@@ -3132,6 +3417,7 @@
             style: 'cursor:crosshair'
           });
           endKnob.addEventListener('pointerdown', ev => {
+            if (spacePressed || ev.button === 1) return;
             ev.stopPropagation();
             edgeEndpointDrag = {
               id: edge.id,
@@ -3152,6 +3438,7 @@
           style: 'cursor:move'
         });
         bendKnob.addEventListener('pointerdown', ev => {
+          if (spacePressed || ev.button === 1) return;
           ev.stopPropagation();
           const pt = svgPoint(ev);
           const isVertSeg = Array.isArray(p.pts) && p.pts.length >= 4
@@ -3178,6 +3465,7 @@
       g.append(del);
 
       g.addEventListener('pointerdown', ev => {
+        if (spacePressed || ev.button === 1) return;
         ev.stopPropagation();
         if (ev.shiftKey) toggleSelection('edge', edge.id);
         else setSingleSelection('edge', edge.id);
@@ -3216,10 +3504,10 @@
         if (wireDrag.hoverTargetId) {
           const tgtNode = getNode(wireDrag.hoverTargetId);
           if (tgtNode) {
-            const snapRes = closestPerimeterPoint(tgtNode, { x: wireDrag.curX, y: wireDrag.curY });
+            const snapRes = snapPointToNodeTarget(tgtNode, { x: wireDrag.curX, y: wireDrag.curY });
             endPt = snapRes.pt;
             wireDrag.hoverAnchor = snapRes.anchor;
-            wireDrag.hoverPort = 'auto';
+            wireDrag.hoverPort = snapRes.port;
           }
         } else {
           wireDrag.hoverPort = 'auto';
@@ -3280,18 +3568,23 @@
         }));
       }
 
-      const lines = textLines(n.text, Math.max(10, Math.floor(n.w / (n.fontSize * .62))), 3);
+      const shapePadRatio = n.shape === 'diamond' ? 0.62 : (n.shape === 'ellipse' || n.shape === 'hexagon' || n.shape === 'parallelogram') ? 0.76 : 0.86;
+      const usableW = Math.max(32, n.w * shapePadRatio - 12);
+      const maxUnits = Math.max(4, usableW / (n.fontSize * 0.58));
+      const lineStep = n.fontSize * 1.22;
+      const maxLines = Math.max(1, Math.min(8, Math.floor((n.h - 14) / lineStep)));
+      const lines = textLines(n.text, maxUnits, maxLines);
       const yBias = n.shape === 'cylinder' ? 6 : n.shape === 'intstore' ? 5 : 0;
-      const blockH = (lines.length - 1) * n.fontSize * 1.15;
+      const blockH = (lines.length - 1) * lineStep;
       const va = n.vAlign || 'middle';
       const start = va === 'top'
         ? n.y + n.fontSize + 10 + yBias
         : va === 'bottom'
           ? n.y + n.h - blockH - 12
-          : n.y + n.h / 2 + yBias - ((lines.length - 1) * n.fontSize * .58);
+          : n.y + n.h / 2 + n.fontSize * 0.34 + yBias - blockH / 2;
       lines.forEach((line, i) => {
         bodyG.append(el('text', {
-          class: 'node-text', x: n.x + n.w / 2, y: start + i * n.fontSize * 1.15,
+          class: 'node-text', x: n.x + n.w / 2, y: start + i * lineStep,
           'text-anchor': 'middle', 'font-size': n.fontSize, fill: n.textColor
         }, line));
       });
@@ -3322,39 +3615,59 @@
       nodePorts(n).forEach(p => {
         const portCircle = el('circle', { class: 'port', 'data-port': p.k, cx: p.x, cy: p.y, r: 6 });
         portCircle.addEventListener('pointerdown', ev => {
+          if (spacePressed || ev.button === 1) return;
           ev.stopPropagation();
           beginWireDrag(n.id, ev, p.k);
         });
         g.append(portCircle);
       });
 
+      const detectBorderPort = ev => {
+        if (ev.shiftKey || mode !== 'select' || Number(n.angle || 0) !== 0 || n.w < 90 || n.h < 56) return null;
+        const pt = svgPoint(ev);
+        const edgeMargin = Math.min(7, Math.floor(Math.min(n.w, n.h) * 0.1));
+        const nearLeft = Math.abs(pt.x - n.x) <= edgeMargin && pt.y >= n.y + 8 && pt.y <= n.y + n.h - 8;
+        const nearRight = Math.abs(pt.x - (n.x + n.w)) <= edgeMargin && pt.y >= n.y + 8 && pt.y <= n.y + n.h - 8;
+        const nearTop = Math.abs(pt.y - n.y) <= edgeMargin && pt.x >= n.x + 8 && pt.x <= n.x + n.w - 8;
+        const nearBottom = Math.abs(pt.y - (n.y + n.h)) <= edgeMargin && pt.x >= n.x + 8 && pt.x <= n.x + n.w - 8;
+        return nearTop ? 't' : nearRight ? 'r' : nearBottom ? 'b' : nearLeft ? 'l' : null;
+      };
+
+      g.addEventListener('pointermove', ev => {
+        if (drag || wireDrag || resizeDrag || rotateDrag || locked) return;
+        g.style.cursor = detectBorderPort(ev) ? 'crosshair' : '';
+      });
+      g.addEventListener('pointerleave', () => { g.style.cursor = ''; });
+
       g.addEventListener('pointerdown', ev => {
-        if (!ev.shiftKey && mode === 'select' && Number(n.angle || 0) === 0) {
-          const pt = svgPoint(ev);
-          const edgeMargin = 11;
-          const nearLeft = Math.abs(pt.x - n.x) <= edgeMargin && pt.y >= n.y && pt.y <= n.y + n.h;
-          const nearRight = Math.abs(pt.x - (n.x + n.w)) <= edgeMargin && pt.y >= n.y && pt.y <= n.y + n.h;
-          const nearTop = Math.abs(pt.y - n.y) <= edgeMargin && pt.x >= n.x && pt.x <= n.x + n.w;
-          const nearBottom = Math.abs(pt.y - (n.y + n.h)) <= edgeMargin && pt.x >= n.x && pt.x <= n.x + n.w;
-          const borderPort = nearTop ? 't' : nearRight ? 'r' : nearBottom ? 'b' : nearLeft ? 'l' : null;
-          if (borderPort) {
-            ev.stopPropagation();
-            beginWireDrag(n.id, ev, borderPort);
-            return;
-          }
+        if (spacePressed || ev.button === 1) return;
+        const borderPort = detectBorderPort(ev);
+        if (borderPort) {
+          ev.stopPropagation();
+          beginWireDrag(n.id, ev, borderPort);
+          return;
         }
         itemPointerDown(ev, 'node', n);
       });
       g.addEventListener('dblclick', ev => {
         ev.stopPropagation();
         if (locked) { toast(t('toastLockedBlocked')); return; }
-        openTextEditModal(t('promptNodeText'), n.text, nextText => {
-          if (nextText !== n.text) commit(() => { n.text = nextText; }, t('toastSizeUpdated'));
+        openInlineEditor({
+          x: n.x, y: n.y, w: n.w, h: n.h,
+          value: n.text || '', fontSize: n.fontSize || 16, align: 'center', singleLine: false,
+          onSave: nextText => {
+            if (nextText !== n.text) commit(() => { n.text = nextText; }, t('toastTextUpdated'));
+          }
         });
       });
       ng.append(g);
     });
     svg.append(ng);
+
+    // Images placed above nodes
+    const igFront = el('g', { class: 'images-layer images-layer-front' });
+    state.images.filter(im => !!im.aboveNodes).forEach(im => igFront.append(buildImageGroupElement(im)));
+    svg.append(igFront);
 
     const tg = el('g', { class: 'free-texts' });
     state.texts.forEach(item => {
@@ -3372,12 +3685,17 @@
         class: 'free-text-box', x: item.x, y: item.y, width: item.w, height: item.h, rx: 8,
         fill: item.transparentBg ? 'transparent' : (item.bgColor || '#fffbe6')
       }));
-      const lines = textLines(item.text, Math.max(8, Math.floor(item.w / (item.fontSize * .58))), 5);
-      const startY = item.y + item.fontSize + 6;
+      const tFont = item.fontSize || 14;
+      const tLineStep = tFont * 1.25;
+      const tMaxUnits = Math.max(4, (item.w - 18) / (tFont * 0.56));
+      const tMaxLines = Math.max(1, Math.min(16, Math.floor((item.h - 8) / tLineStep)));
+      const lines = textLines(item.text, tMaxUnits, tMaxLines);
+      const startY = item.y + tFont + 6;
+      const defaultFreeTextCol = isLightCanvas ? '#1e293b' : '#f3f4f6';
       lines.forEach((line, i) => {
         bodyG.append(el('text', {
-          x: item.x + 10, y: startY + i * item.fontSize * 1.25,
-          'font-size': item.fontSize, 'font-weight': 700, fill: item.color || '#f3f4f6',
+          x: item.x + 10, y: startY + i * tLineStep,
+          'font-size': tFont, 'font-weight': 700, fill: item.color || defaultFreeTextCol,
           style: 'pointer-events:none'
         }, line));
       });
@@ -3390,12 +3708,19 @@
         g.append(createResizeHandle('text', item.id, cornerPt.x, cornerPt.y));
         g.append(createRotateHandle('text', item.id, item));
       }
-      g.addEventListener('pointerdown', ev => itemPointerDown(ev, 'text', item));
+      g.addEventListener('pointerdown', ev => {
+        if (spacePressed || ev.button === 1) return;
+        itemPointerDown(ev, 'text', item);
+      });
       g.addEventListener('dblclick', ev => {
         ev.stopPropagation();
         if (item.locked) { toast(t('toastLockedBlocked')); return; }
-        openTextEditModal(t('promptFreeText'), item.text, nextText => {
-          if (nextText !== item.text) commit(() => { item.text = nextText; }, t('toastPosUpdated'));
+        openInlineEditor({
+          x: item.x, y: item.y, w: item.w, h: item.h,
+          value: item.text || '', fontSize: tFont, align: 'left', singleLine: false,
+          onSave: nextText => {
+            if (nextText !== item.text) commit(() => { item.text = nextText; }, t('toastTextUpdated'));
+          }
         });
       });
       tg.append(g);
@@ -3421,8 +3746,19 @@
       svg.append(el('rect', { class: 'marquee-rect', x: mx, y: my, width: mw, height: mh, rx: 4 }));
     }
 
-    updateSuggestBanner();
     updateEdgeFloatBar();
+  }
+
+  function render() {
+    if (rafCanvasId) {
+      cancelAnimationFrame(rafCanvasId);
+      rafCanvasId = 0;
+    }
+    pruneSelection();
+    if (lastAppliedLang !== lang()) applyLanguageUI();
+    $('#diagramTitleInput').value = state.title || '';
+    renderCanvasOnly();
+    updateSuggestBanner();
     buildThemeGrid();
     renderInspector();
     updateUndo();
@@ -3454,11 +3790,11 @@
     const screenY = (shellRect.top - wrapRect.top) + p.mid.y * zoom - 22;
 
     const colors = ['#1d4ed8', '#0f766e', '#16a34a', '#d97706', '#dc2626', '#7c3aed'];
-    const lblText = lang() === 'en' ? '🏷 Label' : '🏷 標籤';
+    const lblText = t('edgeFloatLabel');
     const routeText = (edge.routing || 'orthogonal') === 'orthogonal' ? '↳' : (edge.routing === 'straight' ? '╱' : '∿');
 
     bar.innerHTML = `
-      <button type="button" id="efbLabelBtn">${lblText}</button>
+      <button type="button" id="efbLabelBtn">${esc(lblText)}</button>
       ${colors.map(c => `<button type="button" class="dot efb-col" data-c="${c}" style="background:${c}"></button>`).join('')}
       <button type="button" id="efbRouteBtn" title="Switch Routing">${routeText}</button>
       <button type="button" id="efbRevBtn" title="Reverse">⇄</button>
@@ -3469,8 +3805,13 @@
     bar.classList.add('show');
 
     bar.querySelector('#efbLabelBtn').onclick = () => {
-      openTextEditModal(t('edgeLabelInput'), edge.label || '', val => {
-        commit(() => { edge.label = val.trim(); });
+      openInlineEditor({
+        x: p.mid.x - 80, y: p.mid.y - 18, w: 160, h: 36,
+        value: edge.label || '', fontSize: 13, align: 'center', singleLine: true,
+        onSave: val => {
+          const trimmed = val.trim();
+          if (trimmed !== (edge.label || '')) commit(() => { edge.label = trimmed; }, t('toastTextUpdated'));
+        }
       });
     };
     bar.querySelectorAll('.efb-col').forEach(b => {
@@ -3481,14 +3822,26 @@
       const next = order[(order.indexOf(edge.routing || 'orthogonal') + 1) % order.length];
       updateEdge(edge.id, 'routing', next);
     };
-    bar.querySelector('#efbRevBtn').onclick = () => {
-      commit(() => {
-        const tmp = edge.source;
-        edge.source = edge.target;
-        edge.target = tmp;
-      }, t('toastEdgeReversed'));
-    };
+    bar.querySelector('#efbRevBtn').onclick = () => reverseEdge(edge);
     bar.querySelector('#efbDelBtn').onclick = () => removeEdge(edge.id);
+  }
+
+  function snapPointToNodeTarget(node, pt, snapRadius = 22) {
+    const ports = nodePorts(node);
+    let bestPort = null;
+    let bestDist = Infinity;
+    for (const p of ports) {
+      const d = Math.hypot(pt.x - p.x, pt.y - p.y);
+      if (d < bestDist) {
+        bestDist = d;
+        bestPort = p;
+      }
+    }
+    if (bestPort && bestDist <= snapRadius) {
+      return { pt: { x: bestPort.x, y: bestPort.y }, port: bestPort.k, anchor: null };
+    }
+    const perim = closestPerimeterPoint(node, pt);
+    return { pt: perim.pt, port: 'auto', anchor: perim.anchor };
   }
 
   function svgPoint(ev) {
@@ -3730,8 +4083,16 @@
 
   window.addEventListener('pointermove', ev => {
     if (panDrag) {
-      wrap.scrollLeft = panDrag.scrollLeft - (ev.clientX - panDrag.clientX);
-      wrap.scrollTop = panDrag.scrollTop - (ev.clientY - panDrag.clientY);
+      const dx = ev.clientX - panDrag.clientX;
+      const dy = ev.clientY - panDrag.clientY;
+      if (!panDrag.moved && Math.hypot(dx, dy) > 4) {
+        panDrag.moved = true;
+        svg.classList.add('panning');
+      }
+      if (panDrag.moved) {
+        wrap.scrollLeft = panDrag.scrollLeft - dx;
+        wrap.scrollTop = panDrag.scrollTop - dy;
+      }
       return;
     }
     if (edgeEndpointDrag) {
@@ -3743,19 +4104,19 @@
       const activeNode = hoverNode || getNode(edgeEndpointDrag.nodeId);
       if (!activeNode) return;
       edgeEndpointDrag.nodeId = activeNode.id;
-      const snapRes = closestPerimeterPoint(activeNode, pt);
+      const snapRes = snapPointToNodeTarget(activeNode, pt, 18);
       if (snapRes) {
         if (edgeEndpointDrag.endKind === 'source') {
           ed.source = activeNode.id;
-          ed.sourcePort = 'auto';
+          ed.sourcePort = snapRes.port;
           ed.sourceAnchor = snapRes.anchor;
         } else {
           ed.target = activeNode.id;
-          ed.targetPort = 'auto';
+          ed.targetPort = snapRes.port;
           ed.targetAnchor = snapRes.anchor;
         }
         didMove = true;
-        render();
+        scheduleCanvasRender();
       }
       return;
     }
@@ -3766,7 +4127,7 @@
       const delta = edgeHandleDrag.isVertSeg ? (pt.x - edgeHandleDrag.px) : (pt.y - edgeHandleDrag.py);
       ed.midOffset = Math.round(edgeHandleDrag.startOffset + delta);
       didMove = true;
-      render();
+      scheduleCanvasRender();
       return;
     }
     if (wireDrag) {
@@ -3775,7 +4136,15 @@
       wireDrag.curY = pt.y;
       const target = findNodeAtPoint(pt, wireDrag.fromId);
       wireDrag.hoverTargetId = target ? target.id : null;
-      render();
+      if (target) {
+        const snapRes = snapPointToNodeTarget(target, pt);
+        wireDrag.hoverPort = snapRes.port;
+        wireDrag.hoverAnchor = snapRes.anchor;
+      } else {
+        wireDrag.hoverPort = 'auto';
+        wireDrag.hoverAnchor = null;
+      }
+      scheduleCanvasRender();
       return;
     }
 
@@ -3790,7 +4159,7 @@
       }
       reflowLevelsSequential(true);
       didMove = true;
-      render();
+      scheduleCanvasRender();
       return;
     }
 
@@ -3809,7 +4178,7 @@
         state.levels.splice(targetIdx, 0, moved);
         reflowLevelsSequential(true);
         didMove = true;
-        render();
+        scheduleCanvasRender();
       }
       return;
     }
@@ -3822,10 +4191,14 @@
       if (!item) return;
       const minW = resizeDrag.kind === 'text' ? 80 : 48;
       const minH = resizeDrag.kind === 'text' ? 30 : 40;
-      item.w = Math.max(minW, Math.min(900, Math.round(resizeDrag.startW + (pt.x - resizeDrag.px))));
-      item.h = Math.max(minH, Math.min(700, Math.round(resizeDrag.startH + (pt.y - resizeDrag.py))));
+      const angle = Number(item.angle || 0);
+      const localDelta = angle
+        ? rotatePoint({ x: pt.x - resizeDrag.px, y: pt.y - resizeDrag.py }, { x: 0, y: 0 }, -angle)
+        : { x: pt.x - resizeDrag.px, y: pt.y - resizeDrag.py };
+      item.w = Math.max(minW, Math.min(900, Math.round(resizeDrag.startW + localDelta.x)));
+      item.h = Math.max(minH, Math.min(700, Math.round(resizeDrag.startH + localDelta.y)));
       didMove = true;
-      render();
+      scheduleCanvasRender();
       return;
     }
 
@@ -3843,7 +4216,7 @@
       if (Math.abs(norm - step15) <= 3) norm = step15;
       item.angle = norm;
       didMove = true;
-      render();
+      scheduleCanvasRender();
       return;
     }
 
@@ -3851,7 +4224,7 @@
       const pt = svgPoint(ev);
       marqueeDrag.x2 = pt.x;
       marqueeDrag.y2 = pt.y;
-      render();
+      scheduleCanvasRender();
       return;
     }
 
@@ -3863,8 +4236,8 @@
     if (drag.entries.length === 1 && drag.entries[0].type === 'node') {
       const n = getNode(drag.entries[0].id);
       if (!n) return;
-      n.x = Math.round(Math.max(36, Math.min(canvasW - n.w - 30, drag.entries[0].startX + dx)));
-      n.y = Math.round(Math.max(36 + titleOffset(), Math.min(canvasH - n.h - 30, drag.entries[0].startY + dy)));
+      n.x = Math.round(Math.max(20, drag.entries[0].startX + dx));
+      n.y = Math.round(Math.max(20 + titleOffset(), drag.entries[0].startY + dy));
       snapNode(n);
       const lvl = findLevelFor(n);
       hoveredLevel = (lvl && !!state.settings.showLevels) ? lvl.id : null;
@@ -3894,21 +4267,25 @@
       });
     }
     didMove = true;
-    render();
+    scheduleCanvasRender();
   });
 
   window.addEventListener('pointerup', () => {
     if (panDrag) {
+      const levelClickId = !panDrag.moved ? panDrag.levelClickId : null;
       panDrag = null;
       svg.classList.remove('panning');
+      if (levelClickId) {
+        setSingleSelection('level', levelClickId);
+        render();
+      }
       return;
     }
     if (edgeEndpointDrag) {
       const { before } = edgeEndpointDrag;
       edgeEndpointDrag = null;
       if (didMove) {
-        history.push(before);
-        future = [];
+        pushHistory(before);
         persist();
         toast(t('toastPosUpdated'));
       }
@@ -3919,8 +4296,7 @@
       const { before } = edgeHandleDrag;
       edgeHandleDrag = null;
       if (didMove) {
-        history.push(before);
-        future = [];
+        pushHistory(before);
         persist();
         toast(t('toastPosUpdated'));
       }
@@ -3942,8 +4318,7 @@
       const { before } = levelResizeDrag;
       levelResizeDrag = null;
       if (didMove) {
-        history.push(before);
-        future = [];
+        pushHistory(before);
         persist();
         toast(t('toastSizeUpdated'));
       }
@@ -3955,8 +4330,7 @@
       const { before } = levelReorderDrag;
       levelReorderDrag = null;
       if (didMove && before) {
-        history.push(before);
-        future = [];
+        pushHistory(before);
         persist();
         toast(t('toastLevelReordered'));
       }
@@ -3968,8 +4342,7 @@
       const { before } = resizeDrag;
       resizeDrag = null;
       if (didMove) {
-        history.push(before);
-        future = [];
+        pushHistory(before);
         persist();
         toast(t('toastSizeUpdated'));
       }
@@ -3981,8 +4354,7 @@
       const { before } = rotateDrag;
       rotateDrag = null;
       if (didMove) {
-        history.push(before);
-        future = [];
+        pushHistory(before);
         persist();
         toast(t('toastAngleUpdated'));
       }
@@ -4027,8 +4399,7 @@
           }
         }
       });
-      history.push(drag.before);
-      future = [];
+      pushHistory(drag.before);
       persist();
       toast(anyLevelChanged ? (anyAutoConnected ? t('toastLevelMovedAuto') : t('toastLevelMoved')) : t('toastPosUpdated'));
     }
@@ -4116,7 +4487,7 @@
       h: 46,
       angle: 0,
       fontSize: 14,
-      color: '#f3f4f6',
+      color: exportBg === 'dark' ? '#f3f4f6' : '#1e293b',
       bgColor: '#fffbe6',
       transparentBg: true,
       locked: false
@@ -4142,6 +4513,7 @@
         w,
         h,
         angle: 0,
+        aboveNodes: false,
         locked: false
       };
       commit(() => {
@@ -4150,6 +4522,19 @@
       }, t('toastImageAdded'));
     };
     img.src = dataUrl;
+  }
+
+  function reorderLayer(kind, id, dir) {
+    const arr = kind === 'node' ? state.nodes : kind === 'text' ? state.texts : state.images;
+    const idx = arr.findIndex(x => x.id === id);
+    if (idx < 0) return;
+    if (dir === 'front' && idx === arr.length - 1) return;
+    if (dir === 'back' && idx === 0) return;
+    commit(() => {
+      const [item] = arr.splice(idx, 1);
+      if (dir === 'front') arr.push(item);
+      else arr.unshift(item);
+    }, t('toastLayerUpdated'));
   }
 
   function addLevel() {
@@ -4541,30 +4926,49 @@
     const payload = buildClipboardPayloadFromSelection();
     if (!payload) return;
     internalClipboard = payload;
+    preferInternalClipboard = true;
     pasteCount = 0;
     const total = payload.nodes.length + payload.texts.length + payload.images.length;
     try {
-      navigator.clipboard?.writeText?.(JSON.stringify({ flowcraftClipboard: true, ...payload })).catch(() => {});
+      navigator.clipboard?.writeText?.(JSON.stringify({ flowcraftClipboard: true, ...payload })).then(() => {
+        preferInternalClipboard = false;
+      }).catch(() => {});
     } catch (e) {}
     toast(t('toastCopied')(total));
   }
 
   function cutSelected() {
-    const payload = buildClipboardPayloadFromSelection();
-    if (!payload) return;
-    internalClipboard = payload;
-    pasteCount = 0;
-    const total = payload.nodes.length + payload.texts.length + payload.images.length;
     const delNodes = new Set(selectedItems.filter(s => s.type === 'node' && !isItemLocked('node', s.id)).map(s => s.id));
     const delTexts = new Set(selectedItems.filter(s => s.type === 'text' && !isItemLocked('text', s.id)).map(s => s.id));
     const delImgs = new Set(selectedItems.filter(s => s.type === 'image' && !isItemLocked('image', s.id)).map(s => s.id));
+
+    const nodes = state.nodes.filter(n => delNodes.has(n.id)).map(n => JSON.parse(JSON.stringify(n)));
+    const texts = state.texts.filter(x => delTexts.has(x.id)).map(x => JSON.parse(JSON.stringify(x)));
+    const images = state.images.filter(im => delImgs.has(im.id)).map(im => JSON.parse(JSON.stringify(im)));
+    const edges = state.edges.filter(e => delNodes.has(e.source) && delNodes.has(e.target)).map(e => JSON.parse(JSON.stringify(e)));
+
+    const total = nodes.length + texts.length + images.length;
+    if (!total) {
+      if (selectedItems.length) toast(t('toastLockedBlocked'));
+      return;
+    }
+
+    const payload = { nodes, texts, images, edges };
+    internalClipboard = payload;
+    preferInternalClipboard = true;
+    pasteCount = 0;
+    try {
+      navigator.clipboard?.writeText?.(JSON.stringify({ flowcraftClipboard: true, ...payload })).then(() => {
+        preferInternalClipboard = false;
+      }).catch(() => {});
+    } catch (e) {}
 
     commit(() => {
       state.nodes = state.nodes.filter(n => !delNodes.has(n.id));
       state.texts = state.texts.filter(x => !delTexts.has(x.id));
       state.images = state.images.filter(im => !delImgs.has(im.id));
       state.edges = state.edges.filter(e => !delNodes.has(e.source) && !delNodes.has(e.target));
-      selectedItems = [];
+      selectedItems = selectedItems.filter(s => isItemLocked(s.type, s.id));
     }, t('toastCut')(total));
   }
 
@@ -4747,9 +5151,7 @@
     };
     p.onchange = e => {
       if (beforeSnap && beforeSnap !== JSON.stringify(state)) {
-        history.push(beforeSnap);
-        future = [];
-        updateUndo();
+        pushHistory(beforeSnap);
       }
       beforeSnap = null;
       applyFn(e.target.value, false);
@@ -4762,6 +5164,26 @@
         }
       };
     }
+  }
+
+  function bindLiveTextInput(sel, applyMutator) {
+    const inp = $(sel);
+    if (!inp) return;
+    let beforeSnap = null;
+    inp.addEventListener('focus', () => { beforeSnap = JSON.stringify(state); });
+    inp.addEventListener('input', e => {
+      applyMutator(e.target.value);
+      scheduleCanvasRender();
+    });
+    inp.addEventListener('change', e => {
+      applyMutator(e.target.value);
+      if (beforeSnap && beforeSnap !== JSON.stringify(state)) {
+        pushHistory(beforeSnap);
+      }
+      beforeSnap = null;
+      persist();
+      renderCanvasOnly();
+    });
   }
 
   function renderAdvancedToggleAndBind(bodyHtml, bindFn) {
@@ -4895,6 +5317,12 @@
             <div class="field"><label>${esc(dict.posYLabel)}</label><input type="number" id="pPosY" value="${Math.round(n.y)}" ${effLocked ? 'disabled' : ''}></div>
           </div>
           <div class="field"><label>${esc(dict.angleLabel)}</label><input type="number" id="pAngle" min="-180" max="180" step="1" value="${angle}" ${effLocked ? 'disabled' : ''}></div>
+          <div class="field"><label>${esc(dict.layerOrderLabel)}</label>
+            <div class="row">
+              <button type="button" class="mini-icon-btn" id="pBringFront" ${effLocked ? 'disabled' : ''}>⤒ ${esc(dict.bringToFrontBtn)}</button>
+              <button type="button" class="mini-icon-btn" id="pSendBack" ${effLocked ? 'disabled' : ''}>⤓ ${esc(dict.sendToBackBtn)}</button>
+            </div>
+          </div>
           <label class="check-row"><input type="checkbox" id="pLock" ${locked ? 'checked' : ''}> ${esc(dict.lockItemLabel)}</label>
         </div>
         <button class="secondary-btn" id="pDisconnect" type="button" ${effLocked ? 'disabled' : ''}>${esc(dict.disconnectAllBtn)}</button>
@@ -4910,6 +5338,8 @@
         $('#pPosX').onchange = e => updateNode(n.id, 'x', Math.round(+e.target.value || 0));
         $('#pPosY').onchange = e => updateNode(n.id, 'y', Math.round(+e.target.value || 0));
         $('#pAngle').onchange = e => updateNode(n.id, 'angle', Math.max(-180, Math.min(180, +e.target.value || 0)));
+        $('#pBringFront').onclick = () => reorderLayer('node', n.id, 'front');
+        $('#pSendBack').onclick = () => reorderLayer('node', n.id, 'back');
         $('#pLock').onchange = e => updateNode(n.id, 'locked', e.target.checked);
         $('#pDisconnect').onclick = disconnectSelected;
         $('#pDelete').onclick = deleteSelected;
@@ -4936,18 +5366,18 @@
             <div class="field"><label>${esc(dict.fontSizeLabel)}</label><input type="number" id="pFont" min="10" max="40" value="${n.fontSize}" ${effLocked ? 'disabled' : ''}></div>
           </div>
           <div class="field" style="margin-top:8px">
-            <label>${lang() === 'en' ? 'Text Vertical Align' : '文字垂直對齊'}</label>
+            <label>${esc(dict.textVAlignLabel)}</label>
             <div class="row" style="grid-template-columns:1fr 1fr 1fr;gap:5px">
-              <button type="button" class="mini-icon-btn p-valign" data-va="top" ${effLocked ? 'disabled' : ''} style="${(n.vAlign || 'middle') === 'top' ? 'border-color:#34d399;background:rgba(16,185,129,.18);color:#fff' : ''}">${lang() === 'en' ? 'Top' : '靠上'}</button>
-              <button type="button" class="mini-icon-btn p-valign" data-va="middle" ${effLocked ? 'disabled' : ''} style="${(n.vAlign || 'middle') === 'middle' ? 'border-color:#34d399;background:rgba(16,185,129,.18);color:#fff' : ''}">${lang() === 'en' ? 'Middle' : '置中'}</button>
-              <button type="button" class="mini-icon-btn p-valign" data-va="bottom" ${effLocked ? 'disabled' : ''} style="${(n.vAlign || 'middle') === 'bottom' ? 'border-color:#34d399;background:rgba(16,185,129,.18);color:#fff' : ''}">${lang() === 'en' ? 'Bottom' : '靠下'}</button>
+              <button type="button" class="mini-icon-btn p-valign" data-va="top" ${effLocked ? 'disabled' : ''} style="${(n.vAlign || 'middle') === 'top' ? 'border-color:#34d399;background:rgba(16,185,129,.18);color:#fff' : ''}">${esc(dict.valignTop)}</button>
+              <button type="button" class="mini-icon-btn p-valign" data-va="middle" ${effLocked ? 'disabled' : ''} style="${(n.vAlign || 'middle') === 'middle' ? 'border-color:#34d399;background:rgba(16,185,129,.18);color:#fff' : ''}">${esc(dict.valignMiddle)}</button>
+              <button type="button" class="mini-icon-btn p-valign" data-va="bottom" ${effLocked ? 'disabled' : ''} style="${(n.vAlign || 'middle') === 'bottom' ? 'border-color:#34d399;background:rgba(16,185,129,.18);color:#fff' : ''}">${esc(dict.valignBottom)}</button>
             </div>
           </div>
         </div>
         ${adv.html}`;
 
       $('#pLevel').value = n.level;
-      $('#pText').onchange = e => updateNode(n.id, 'text', e.target.value);
+      bindLiveTextInput('#pText', val => { n.text = val; });
       $('#pShape').onchange = e => { recordRecentShape(e.target.value); updateNode(n.id, 'shape', e.target.value); };
       bindColorInputClean('#pFill', '#pFillText', () => n.fill, (v, rec) => updateNode(n.id, 'fill', v, rec));
       bindColorInputClean('#pTextColor', null, () => n.textColor, (v, rec) => updateNode(n.id, 'textColor', v, rec));
@@ -4956,9 +5386,30 @@
         btn.onclick = () => updateNode(n.id, 'vAlign', btn.dataset.va);
       });
       $('#pLevel').onchange = e => {
+        const targetLvl = getLevel(e.target.value);
+        if (!targetLvl) return;
+        if (targetLvl.locked) {
+          e.target.value = n.level;
+          toast(t('toastLockedBlocked'));
+          return;
+        }
         const old = n.level;
         snapshot();
-        n.level = e.target.value;
+        if (targetLvl.collapsed) {
+          targetLvl.collapsed = false;
+          reflowLevelsSequential(true);
+        }
+        n.level = targetLvl.id;
+        // Move node into the new level bounds if outside
+        if (!isHorizontalReading()) {
+          if (n.y < targetLvl.y + 32 || n.y + n.h > targetLvl.y + effectiveLevelHeight(targetLvl)) {
+            n.y = Math.round(targetLvl.y + Math.max(42, (effectiveLevelHeight(targetLvl) - n.h) / 2));
+          }
+        } else {
+          if (n.x < targetLvl.x + 12 || n.x + n.w > targetLvl.x + effectiveLevelWidth(targetLvl)) {
+            n.x = Math.round(targetLvl.x + Math.max(16, (effectiveLevelWidth(targetLvl) - n.w) / 2));
+          }
+        }
         evaluateAutoConnectForNode(n);
         persist();
         render();
@@ -4980,6 +5431,13 @@
             <div class="field"><label>${esc(dict.posYLabel)}</label><input type="number" id="imY" value="${Math.round(im.y)}" ${locked ? 'disabled' : ''}></div>
           </div>
           <div class="field"><label>${esc(dict.angleLabel)}</label><input type="number" id="imAngle" min="-180" max="180" step="1" value="${angle}" ${locked ? 'disabled' : ''}></div>
+          <label class="check-row"><input type="checkbox" id="imAboveNodes" ${im.aboveNodes ? 'checked' : ''} ${locked ? 'disabled' : ''}> ${esc(dict.imgAboveNodesLabel)}</label>
+          <div class="field" style="margin-top:8px"><label>${esc(dict.layerOrderLabel)}</label>
+            <div class="row">
+              <button type="button" class="mini-icon-btn" id="imBringFront" ${locked ? 'disabled' : ''}>⤒ ${esc(dict.bringToFrontBtn)}</button>
+              <button type="button" class="mini-icon-btn" id="imSendBack" ${locked ? 'disabled' : ''}>⤓ ${esc(dict.sendToBackBtn)}</button>
+            </div>
+          </div>
           <label class="check-row"><input type="checkbox" id="imLock" ${locked ? 'checked' : ''}> ${esc(dict.lockItemLabel)}</label>
         </div>
         <button class="danger-btn" id="imDelete" type="button" ${locked ? 'disabled' : ''}>${esc(dict.deleteImageBtn)}</button>
@@ -4987,6 +5445,9 @@
         $('#imX').onchange = e => updateImageItem(im.id, 'x', Math.round(+e.target.value || 0));
         $('#imY').onchange = e => updateImageItem(im.id, 'y', Math.round(+e.target.value || 0));
         $('#imAngle').onchange = e => updateImageItem(im.id, 'angle', Math.max(-180, Math.min(180, +e.target.value || 0)));
+        $('#imAboveNodes').onchange = e => updateImageItem(im.id, 'aboveNodes', e.target.checked);
+        $('#imBringFront').onclick = () => reorderLayer('image', im.id, 'front');
+        $('#imSendBack').onclick = () => reorderLayer('image', im.id, 'back');
         $('#imLock').onchange = e => updateImageItem(im.id, 'locked', e.target.checked);
         $('#imDelete').onclick = deleteSelected;
       });
@@ -5023,9 +5484,15 @@
             <div class="field"><label>${esc(dict.posYLabel)}</label><input type="number" id="tPosY" value="${Math.round(item.y)}" ${locked ? 'disabled' : ''}></div>
           </div>
           <div class="field"><label>${esc(dict.angleLabel)}</label><input type="number" id="tAngle" min="-180" max="180" step="1" value="${angle}" ${locked ? 'disabled' : ''}></div>
+          <div class="field"><label>${esc(dict.layerOrderLabel)}</label>
+            <div class="row">
+              <button type="button" class="mini-icon-btn" id="tBringFront" ${locked ? 'disabled' : ''}>⤒ ${esc(dict.bringToFrontBtn)}</button>
+              <button type="button" class="mini-icon-btn" id="tSendBack" ${locked ? 'disabled' : ''}>⤓ ${esc(dict.sendToBackBtn)}</button>
+            </div>
+          </div>
           <label class="check-row"><input type="checkbox" id="tTrans" ${item.transparentBg ? 'checked' : ''} ${locked ? 'disabled' : ''}> ${esc(dict.transparentBgLabel)}</label>
           <div class="field" id="tBgField" style="${item.transparentBg ? 'display:none' : ''}">
-            <label>${esc(dict.bgColorLabel)}</label><input type="color" id="tBg" value="${item.bgColor || '#fffbe6'}" ${locked ? 'disabled' : ''}>
+            <label>${esc(dict.bgColorLabel)}</label><input type="color" id="tBg" value="${/^#[0-9a-f]{6}$/i.test(item.bgColor || '') ? item.bgColor : '#fffbe6'}" ${locked ? 'disabled' : ''}>
           </div>
           <label class="check-row"><input type="checkbox" id="tLock" ${locked ? 'checked' : ''}> ${esc(dict.lockItemLabel)}</label>
         </div>
@@ -5036,26 +5503,26 @@
         $('#tPosX').onchange = e => updateTextItem(item.id, 'x', Math.round(+e.target.value || 0));
         $('#tPosY').onchange = e => updateTextItem(item.id, 'y', Math.round(+e.target.value || 0));
         $('#tAngle').onchange = e => updateTextItem(item.id, 'angle', Math.max(-180, Math.min(180, +e.target.value || 0)));
-        $('#tTrans').onchange = e => {
-          updateTextItem(item.id, 'transparentBg', e.target.checked);
-          $('#tBgField').style.display = e.target.checked ? 'none' : '';
-        };
+        $('#tBringFront').onclick = () => reorderLayer('text', item.id, 'front');
+        $('#tSendBack').onclick = () => reorderLayer('text', item.id, 'back');
+        $('#tTrans').onchange = e => updateTextItem(item.id, 'transparentBg', e.target.checked);
         if ($('#tBg')) bindColorInputClean('#tBg', null, () => item.bgColor, (v, rec) => updateTextItem(item.id, 'bgColor', v, rec));
         $('#tLock').onchange = e => updateTextItem(item.id, 'locked', e.target.checked);
         $('#tDelete').onclick = deleteSelected;
       });
 
+      const validTextColor = /^#[0-9a-f]{6}$/i.test(item.color || '') ? item.color : (exportBg === 'dark' ? '#f3f4f6' : '#1e293b');
       inspector.innerHTML = `
         <div class="insp-card">
           <div class="insp-card-title"><span>${esc(dict.freeTextAreaTitle)}</span></div>
           <div class="field"><label>${esc(dict.freeTextContentLabel)}</label><textarea id="tContent" ${locked ? 'disabled' : ''}>${esc(item.text)}</textarea></div>
           <div class="row">
-            <div class="field"><label>${esc(dict.textColorLabel)}</label><input type="color" id="tColor" value="${item.color || '#23332c'}" ${locked ? 'disabled' : ''}></div>
+            <div class="field"><label>${esc(dict.textColorLabel)}</label><input type="color" id="tColor" value="${validTextColor}" ${locked ? 'disabled' : ''}></div>
             <div class="field"><label>${esc(dict.fontSizeLabel)}</label><input type="number" id="tFont" min="10" max="48" value="${item.fontSize || 14}" ${locked ? 'disabled' : ''}></div>
           </div>
         </div>
         ${adv.html}`;
-      $('#tContent').onchange = e => updateTextItem(item.id, 'text', e.target.value);
+      bindLiveTextInput('#tContent', val => { item.text = val; });
       bindColorInputClean('#tColor', null, () => item.color, (v, rec) => updateTextItem(item.id, 'color', v, rec));
       $('#tFont').onchange = e => updateTextItem(item.id, 'fontSize', +e.target.value);
       adv.bind();
@@ -5093,13 +5560,7 @@
             e.midOffset = 0;
           }, t('toastWaypointReset'));
         };
-        $('#eReverse').onclick = () => {
-          commit(() => {
-            const tmp = e.source;
-            e.source = e.target;
-            e.target = tmp;
-          }, t('toastEdgeReversed'));
-        };
+        $('#eReverse').onclick = () => reverseEdge(e);
         $('#eDelete').onclick = () => removeEdge(e.id);
       });
 
@@ -5144,14 +5605,14 @@
             </div>
             <div class="field"><label>${esc(dict.edgeOffsetLabel)}</label><input type="number" id="eMidOffset" step="5" value="${Number(e.midOffset || 0)}"></div>
           </div>
-          <label class="check-row" style="margin-top:6px"><input type="checkbox" id="eGlow" ${e.glow !== false ? 'checked' : ''}> ${lang() === 'en' ? 'Connector Glow Effect' : '連線發光效果'}</label>
+          <label class="check-row" style="margin-top:6px"><input type="checkbox" id="eGlow" ${e.glow !== false ? 'checked' : ''}> ${esc(dict.edgeGlowLabel)}</label>
         </div>
         ${adv.html}`;
-      $('#eRouting').value = e.routing || 'curve';
+      $('#eRouting').value = e.routing || 'orthogonal';
       $('#eSrcPort').value = e.sourcePort || 'auto';
       $('#eTgtPort').value = e.targetPort || 'auto';
       $('#eArrow').value = e.arrow;
-      $('#eLabel').onchange = x => updateEdge(e.id, 'label', x.target.value);
+      bindLiveTextInput('#eLabel', val => { e.label = val; });
       inspector.querySelectorAll('.e-quick-lbl').forEach(btn => {
         btn.onclick = () => updateEdge(e.id, 'label', btn.dataset.ql);
       });
@@ -5159,8 +5620,18 @@
         btn.onclick = () => updateEdge(e.id, 'color', btn.dataset.qc);
       });
       $('#eRouting').onchange = x => updateEdge(e.id, 'routing', x.target.value);
-      $('#eSrcPort').onchange = x => updateEdge(e.id, 'sourcePort', x.target.value);
-      $('#eTgtPort').onchange = x => updateEdge(e.id, 'targetPort', x.target.value);
+      $('#eSrcPort').onchange = x => {
+        commit(() => {
+          e.sourcePort = x.target.value;
+          e.sourceAnchor = null;
+        });
+      };
+      $('#eTgtPort').onchange = x => {
+        commit(() => {
+          e.targetPort = x.target.value;
+          e.targetAnchor = null;
+        });
+      };
       $('#eArrow').onchange = x => updateEdge(e.id, 'arrow', x.target.value);
       $('#eMidOffset').onchange = x => updateEdge(e.id, 'midOffset', Math.round(+x.target.value || 0));
       $('#eGlow').onchange = x => updateEdge(e.id, 'glow', x.target.checked);
@@ -5221,15 +5692,23 @@
     render();
   }
 
+  function setSwitchState(sel, on) {
+    const elSw = $(sel);
+    if (!elSw) return;
+    elSw.classList.toggle('on', !!on);
+    elSw.setAttribute('aria-checked', on ? 'true' : 'false');
+  }
+
   function updateToolUI() {
     $('#selectTool').classList.toggle('active', mode === 'select');
     $('#connectTool').classList.toggle('active', mode === 'connect');
     shell.classList.toggle('connecting', mode === 'connect');
     shell.classList.toggle('wiring', !!wireDrag);
-    $('#levelShowSwitch').classList.toggle('on', !!state.settings.showLevels);
-    $('#levelBgSwitch').classList.toggle('on', !!state.settings.showLevelBg);
-    $('#snapSwitch').classList.toggle('on', !!state.settings.snap);
-    $('#levelSwitch').classList.toggle('on', !!state.settings.levelDetect);
+    setSwitchState('#levelShowSwitch', !!state.settings.showLevels);
+    setSwitchState('#levelBgSwitch', !!state.settings.showLevelBg);
+    setSwitchState('#snapSwitch', !!state.settings.snap);
+    setSwitchState('#levelSwitch', !!state.settings.levelDetect);
+    setSwitchState('#cropExportSwitch', state.settings.cropExport !== false);
 
     const acSel = $('#autoConnectModeSelect');
     if (acSel) acSel.value = getAutoConnectMode();
@@ -5247,12 +5726,38 @@
     updateOrientationUI();
   }
 
-  function setZoom(z) {
-    zoom = Math.max(.1, Math.min(1.5, z));
+  function setZoom(z, pivotClientX = null, pivotClientY = null) {
+    const prevZoom = zoom;
+    const nextZoom = Math.max(0.15, Math.min(2.5, Number(z.toFixed(3))));
+    let anchorCanvasX = null;
+    let anchorCanvasY = null;
+    let relX = 0;
+    let relY = 0;
+
+    if (pivotClientX != null && pivotClientY != null) {
+      const wrapRect = wrap.getBoundingClientRect();
+      const shellRect = shell.getBoundingClientRect();
+      relX = pivotClientX - wrapRect.left;
+      relY = pivotClientY - wrapRect.top;
+      anchorCanvasX = (pivotClientX - shellRect.left) / prevZoom;
+      anchorCanvasY = (pivotClientY - shellRect.top) / prevZoom;
+    }
+
+    zoom = nextZoom;
     shell.style.transform = `scale(${zoom})`;
     shell.style.transformOrigin = 'top left';
     stage.style.width = (canvasW * zoom) + 'px';
     stage.style.height = (canvasH * zoom) + 'px';
+
+    if (anchorCanvasX != null && anchorCanvasY != null) {
+      const newShellRect = shell.getBoundingClientRect();
+      const wrapRect = wrap.getBoundingClientRect();
+      const targetScreenX = (newShellRect.left - wrapRect.left) + anchorCanvasX * zoom;
+      const targetScreenY = (newShellRect.top - wrapRect.top) + anchorCanvasY * zoom;
+      wrap.scrollLeft += (targetScreenX - relX);
+      wrap.scrollTop += (targetScreenY - relY);
+    }
+
     $('#zoomLabel').textContent = Math.round(zoom * 100) + '%';
     updateEdgeFloatBar();
     updateStatusBar();
@@ -5265,37 +5770,92 @@
     wrap.scrollTo({ left: 0, top: 0, behavior: 'smooth' });
   }
 
+  function computeExportBounds() {
+    if (state.settings.cropExport === false) {
+      return { x: 0, y: 0, w: canvasW, h: canvasH };
+    }
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    const expand = (x1, y1, x2, y2) => {
+      if (x1 < minX) minX = x1;
+      if (y1 < minY) minY = y1;
+      if (x2 > maxX) maxX = x2;
+      if (y2 > maxY) maxY = y2;
+    };
+
+    const showLevels = !!state.settings.showLevels;
+    if (showLevels) {
+      state.levels.forEach(l => expand(l.x, l.y, l.x + effectiveLevelWidth(l), l.y + effectiveLevelHeight(l)));
+    }
+    state.nodes.forEach(n => {
+      if (isNodeHiddenByCollapse(n)) return;
+      const padRot = n.angle ? Math.max(n.w, n.h) * 0.22 : 0;
+      expand(n.x - padRot, n.y - padRot, n.x + n.w + padRot, n.y + n.h + padRot);
+    });
+    state.texts.forEach(tx => expand(tx.x, tx.y, tx.x + tx.w, tx.y + tx.h));
+    state.images.forEach(im => expand(im.x, im.y, im.x + im.w, im.y + im.h));
+    state.edges.forEach(e => {
+      const p = edgePath(e);
+      if (!p) return;
+      if (Array.isArray(p.pts)) p.pts.forEach(pt => expand(pt.x - 16, pt.y - 16, pt.x + 16, pt.y + 16));
+      if (p.mid && e.label) {
+        const lw = Math.max(64, Math.ceil(strVisualUnits(e.label) * 7.6) + 28);
+        expand(p.mid.x - lw / 2, p.mid.y - 18, p.mid.x + lw / 2, p.mid.y + 18);
+      }
+    });
+    if (state.title && state.title.trim()) {
+      const tw = Math.ceil(strVisualUnits(state.title.trim()) * 14) + 24;
+      expand(32, 8, 32 + tw, 44);
+    }
+
+    if (!Number.isFinite(minX)) return { x: 0, y: 0, w: canvasW, h: canvasH };
+    const pad = 40;
+    const x = Math.max(0, Math.floor(minX - pad));
+    const y = Math.max(0, Math.floor(minY - pad));
+    const w = Math.max(320, Math.ceil(maxX + pad) - x);
+    const h = Math.max(200, Math.ceil(maxY + pad) - y);
+    return { x, y, w, h };
+  }
+
   function prepareExportSVG() {
+    const bounds = computeExportBounds();
     const cloneSvg = svg.cloneNode(true);
     cloneSvg.setAttribute('xmlns', NS);
     cloneSvg.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
-    cloneSvg.setAttribute('width', canvasW);
-    cloneSvg.setAttribute('height', canvasH);
-    cloneSvg.setAttribute('viewBox', `0 0 ${canvasW} ${canvasH}`);
+    cloneSvg.setAttribute('width', bounds.w);
+    cloneSvg.setAttribute('height', bounds.h);
+    cloneSvg.setAttribute('viewBox', `${bounds.x} ${bounds.y} ${bounds.w} ${bounds.h}`);
     cloneSvg.querySelectorAll(
       '.port,.edge-bend-handle,.edge-seg-hit,.resize-handle,.rotate-controls,.quick-add-controls,.level-drag-handle,.level-resize-handle,.lock-badge,.preview-connection,.marquee-rect,.selection-outline,.edge-delete,.edge-hit,.snap-guide,.level-chip,.connect-source-ring,.bg-grid,title'
     ).forEach(x => x.remove());
+
     const isDarkOut = exportBg === 'dark';
+    const showBg = !!state.settings.showLevelBg;
+    const titleColor = isDarkOut ? '#f8fafc' : '#16241e';
     const bgBase = cloneSvg.querySelector('.bg-base');
-    if (bgBase) bgBase.setAttribute('fill', isDarkOut ? '#232834' : '#ffffff');
-    if (!isDarkOut) {
-      cloneSvg.querySelectorAll('.level-band').forEach(b => b.setAttribute('fill-opacity', '1'));
-      cloneSvg.querySelectorAll('.diagram-title-text').forEach(tNode => tNode.setAttribute('fill', '#16241e'));
-    } else {
-      cloneSvg.querySelectorAll('.level-band').forEach(b => b.setAttribute('fill-opacity', '0.16'));
-      cloneSvg.querySelectorAll('.diagram-title-text').forEach(tNode => tNode.setAttribute('fill', '#f8fafc'));
+    if (bgBase) {
+      bgBase.setAttribute('x', bounds.x);
+      bgBase.setAttribute('y', bounds.y);
+      bgBase.setAttribute('width', bounds.w);
+      bgBase.setAttribute('height', bounds.h);
+      bgBase.setAttribute('fill', isDarkOut ? '#232834' : '#ffffff');
     }
+    cloneSvg.querySelectorAll('.level-band').forEach(b => {
+      b.setAttribute('fill-opacity', showBg ? (isDarkOut ? '0.16' : '0.65') : '0');
+    });
+    cloneSvg.querySelectorAll('.diagram-title-text').forEach(tNode => tNode.setAttribute('fill', titleColor));
     cloneSvg.querySelectorAll('.selected,.dragging,.hover,.connect-target,.selected-band,.locked').forEach(x => x.classList.remove('selected', 'dragging', 'hover', 'connect-target', 'selected-band', 'locked'));
     cloneSvg.querySelectorAll('.free-text-box,.image-frame').forEach(x => x.setAttribute('stroke', 'none'));
-    const style = el('style', {}, `text{font-family:Inter,"Segoe UI",Arial,"Noto Sans HK",sans-serif}.diagram-title-text{font-size:24px;font-weight:800;fill:#16241e}.level-label{font-size:12px;font-weight:800;letter-spacing:1.1px}.node-text{font-weight:700}.edge-label-bg{fill:#fff;stroke:#dbe2df;stroke-width:1}.edge-label{font-size:12px;font-weight:700;fill:#34443d}`);
+
+    const style = el('style', {}, `text{font-family:Inter,"Segoe UI",Arial,"Noto Sans HK",sans-serif}.diagram-title-text{font-size:24px;font-weight:800;fill:${titleColor}}.level-label{font-size:12px;font-weight:800;letter-spacing:1.1px}.node-text{font-weight:700}.edge-label-bg{fill:#fff;stroke:#dbe2df;stroke-width:1}.edge-label{font-size:12px;font-weight:700;fill:#ffffff}`);
     const defs = cloneSvg.querySelector('defs');
     defs ? defs.prepend(style) : cloneSvg.prepend(style);
-    return cloneSvg;
+    return { svgNode: cloneSvg, width: bounds.w, height: bounds.h };
   }
 
   function exportSVG() {
     try {
-      const xml = '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(prepareExportSVG());
+      const { svgNode } = prepareExportSVG();
+      const xml = '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(svgNode);
       download(new Blob([xml], { type: 'image/svg+xml;charset=utf-8' }), `${exportBaseName()}.svg`);
       toast(t('toastSvgExported'));
     } catch (err) {
@@ -5306,23 +5866,24 @@
 
   function renderExportCanvas(scaleFactor = 2) {
     return new Promise((resolve, reject) => {
-      const xml = '<?xml version="1.0" encoding="UTF-8"?>' + new XMLSerializer().serializeToString(prepareExportSVG());
+      const { svgNode, width, height } = prepareExportSVG();
+      const xml = '<?xml version="1.0" encoding="UTF-8"?>' + new XMLSerializer().serializeToString(svgNode);
       const url = URL.createObjectURL(new Blob([xml], { type: 'image/svg+xml;charset=utf-8' }));
       const img = new Image();
       img.onload = () => {
-        const safeScale = Math.min(scaleFactor, 16000 / canvasW, 16000 / canvasH);
+        const safeScale = Math.min(scaleFactor, 16000 / width, 16000 / height);
         const cv = document.createElement('canvas');
-        cv.width = Math.round(canvasW * safeScale);
-        cv.height = Math.round(canvasH * safeScale);
+        cv.width = Math.round(width * safeScale);
+        cv.height = Math.round(height * safeScale);
         const ctx = cv.getContext('2d');
         ctx.fillStyle = exportBg === 'dark' ? '#232834' : '#ffffff';
         ctx.fillRect(0, 0, cv.width, cv.height);
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
         ctx.scale(safeScale, safeScale);
-        ctx.drawImage(img, 0, 0, canvasW, canvasH);
+        ctx.drawImage(img, 0, 0, width, height);
         URL.revokeObjectURL(url);
-        resolve(cv);
+        resolve({ canvas: cv, width, height });
       };
       img.onerror = err => {
         URL.revokeObjectURL(url);
@@ -5335,7 +5896,7 @@
   async function exportPNG() {
     try {
       if (document.fonts?.ready) await document.fonts.ready;
-      const cv = await renderExportCanvas(2);
+      const { canvas: cv } = await renderExportCanvas(2);
       cv.toBlob(blob => {
         if (!blob) return toast('PNG error');
         download(blob, `${exportBaseName()}.png`);
@@ -5379,12 +5940,12 @@
   async function exportPDF() {
     try {
       if (document.fonts?.ready) await document.fonts.ready;
-      const cv = await renderExportCanvas(2);
+      const { canvas: cv, width, height } = await renderExportCanvas(2.5);
       const jpegBlob = await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.96));
       if (!jpegBlob) return toast('PDF error');
       const jpegBytes = new Uint8Array(await jpegBlob.arrayBuffer());
-      const pageW = Math.round(canvasW * 0.75);
-      const pageH = Math.round(canvasH * 0.75);
+      const pageW = Math.round(width * 0.75);
+      const pageH = Math.round(height * 0.75);
       const pdfBlob = buildSinglePagePdfFromJpeg(jpegBytes, cv.width, cv.height, pageW, pageH);
       download(pdfBlob, `${exportBaseName()}.pdf`);
       toast(t('toastPdfExported'));
@@ -5454,6 +6015,7 @@
     data.images = Array.isArray(data.images) ? data.images.map(im => ({
       ...im,
       angle: Number(im.angle || 0),
+      aboveNodes: !!im.aboveNodes,
       locked: !!im.locked
     })) : [];
 
@@ -5470,12 +6032,13 @@
     const nodeIds = new Set(data.nodes.map(n => n.id));
     data.edges = data.edges.filter(e => nodeIds.has(e.source) && nodeIds.has(e.target)).map(e => ({
       ...e,
-      routing: ['orthogonal', 'curve', 'straight'].includes(e.routing) ? e.routing : 'curve',
+      routing: ['orthogonal', 'curve', 'straight'].includes(e.routing) ? e.routing : 'orthogonal',
       sourcePort: ['auto', 't', 'r', 'b', 'l'].includes(e.sourcePort) ? e.sourcePort : 'auto',
       targetPort: ['auto', 't', 'r', 'b', 'l'].includes(e.targetPort) ? e.targetPort : 'auto',
       sourceAnchor: e.sourceAnchor && typeof e.sourceAnchor.nx === 'number' ? { nx: e.sourceAnchor.nx, ny: e.sourceAnchor.ny } : null,
       targetAnchor: e.targetAnchor && typeof e.targetAnchor.nx === 'number' ? { nx: e.targetAnchor.nx, ny: e.targetAnchor.ny } : null,
       arrow: ['end', 'both', 'none'].includes(e.arrow) ? e.arrow : 'end',
+      glow: e.glow !== false,
       midOffset: Number(e.midOffset || 0)
     }));
 
@@ -5483,13 +6046,17 @@
   }
 
   function loadData(data) {
+    closeInlineEditor(false);
     const normalized = normalizeStateData(data);
     snapshot();
     state = normalized;
+    syncExportBgFromState();
     selectedItems = [];
     connectSource = null;
     pendingSuggestion = null;
     persist();
+    applyLanguageUI();
+    renderShapeLibrary();
     render();
     fit();
     toast(t('toastProjectLoaded'));
@@ -5500,13 +6067,17 @@
       t('confirmClearTitle'),
       t('confirmClear')(state.nodes.length, state.texts.length, state.images.length, state.edges.length),
       () => {
+        closeInlineEditor(false);
         snapshot();
         state = blankState();
+        syncExportBgFromState();
         selectedItems = [];
         connectSource = null;
         pendingSuggestion = null;
         mode = 'select';
         persist();
+        applyLanguageUI();
+        renderShapeLibrary();
         render();
         fit();
         toast(t('toastCleared'));
@@ -5538,8 +6109,8 @@
         h: 56,
         angle: 0,
         fontSize: 34,
-        color: '#f3f4f6',
-        bgColor: 'transparent',
+        color: exportBg === 'dark' ? '#f3f4f6' : '#1e293b',
+        bgColor: '#fffbe6',
         transparentBg: true,
         locked: false
       };
@@ -5565,6 +6136,7 @@
     if (state.lang === 'en') return;
     state.lang = 'en';
     persist();
+    applyLanguageUI();
     renderShapeLibrary();
     render();
   };
@@ -5572,9 +6144,36 @@
     if (state.lang === 'cn') return;
     state.lang = 'cn';
     persist();
+    applyLanguageUI();
     renderShapeLibrary();
     render();
   };
+
+  // Inline editor handlers
+  const inlineEditorEl = $('#inlineEditor');
+  if (inlineEditorEl) {
+    inlineEditorEl.addEventListener('keydown', ev => {
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        closeInlineEditor(false);
+      } else if (ev.key === 'Enter' && (activeInlineEdit?.singleLine || !ev.shiftKey || ev.ctrlKey || ev.metaKey)) {
+        ev.preventDefault();
+        closeInlineEditor(true);
+      }
+    });
+    inlineEditorEl.addEventListener('blur', () => closeInlineEditor(true));
+  }
+
+  // Ctrl/Cmd + Mouse Wheel zoom around cursor
+  wrap.addEventListener('wheel', ev => {
+    if (!(ev.ctrlKey || ev.metaKey)) return;
+    ev.preventDefault();
+    const factor = ev.deltaY < 0 ? 1.1 : 1 / 1.1;
+    setZoom(zoom * factor, ev.clientX, ev.clientY);
+  }, { passive: false });
+
+  // Prevent middle-click autoscroll icon on canvas
+  svg.addEventListener('auxclick', ev => { if (ev.button === 1) ev.preventDefault(); });
 
   svg.addEventListener('dblclick', ev => {
     const isBgTarget = ev.target === svg || (
@@ -5606,6 +6205,21 @@
   });
 
   svg.addEventListener('pointerdown', ev => {
+    closeInlineEditor(true);
+    if (spacePressed || ev.button === 1) {
+      ev.preventDefault();
+      panDrag = {
+        clientX: ev.clientX,
+        clientY: ev.clientY,
+        scrollLeft: wrap.scrollLeft,
+        scrollTop: wrap.scrollTop,
+        moved: true,
+        levelClickId: null
+      };
+      svg.classList.add('panning');
+      svg.setPointerCapture?.(ev.pointerId);
+      return;
+    }
     const isBgTarget = ev.target === svg || (
       ev.target.tagName === 'rect' &&
       !ev.target.closest('[data-level]') &&
@@ -5625,7 +6239,9 @@
           clientX: ev.clientX,
           clientY: ev.clientY,
           scrollLeft: wrap.scrollLeft,
-          scrollTop: wrap.scrollTop
+          scrollTop: wrap.scrollTop,
+          moved: false,
+          levelClickId: null
         };
       }
       svg.setPointerCapture?.(ev.pointerId);
@@ -5703,6 +6319,7 @@
   };
   $('#snapSwitch').onclick = () => { state.settings.snap = !state.settings.snap; persist(); render(); };
   $('#levelSwitch').onclick = () => { state.settings.levelDetect = !state.settings.levelDetect; persist(); render(); };
+  $('#cropExportSwitch').onclick = () => { state.settings.cropExport = state.settings.cropExport === false; persist(); render(); };
   $('#autoConnectModeSelect').onchange = e => {
     const val = e.target.value;
     state.settings.autoConnectMode = val;
@@ -5713,19 +6330,20 @@
   };
 
   $('#clearBtn').onclick = clearAll;
-  $('#saveBtn').onclick = () => { persist(); toast(t('toastSaved')); };
+  $('#saveBtn').onclick = () => {
+    if (persist(false)) toast(t('toastSaved'));
+    else toast(t('toastStorageFull'));
+  };
   $('#jsonBtn').onclick = openJson;
   $('#exportBgWhiteBtn').onclick = () => {
-    exportBg = 'white';
     state.exportBg = 'white';
-    shell.style.background = '#ffffff';
+    syncExportBgFromState();
     persist();
     render();
   };
   $('#exportBgDarkBtn').onclick = () => {
-    exportBg = 'dark';
     state.exportBg = 'dark';
-    shell.style.background = '#232834';
+    syncExportBgFromState();
     persist();
     render();
   };
@@ -5757,6 +6375,8 @@
   });
 
   $('#closeModal').onclick = () => $('#jsonModal').classList.remove('show');
+  $('#jsonModal').addEventListener('click', ev => { if (ev.target === $('#jsonModal')) $('#jsonModal').classList.remove('show'); });
+  $('#appModal').addEventListener('click', ev => { if (ev.target === $('#appModal')) closeAppModal(); });
   $('#downloadJson').onclick = () => {
     download(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }), `${exportBaseName()}.json`);
     toast(t('toastJsonDownloaded'));
@@ -5774,11 +6394,90 @@
     }
   };
 
+  function selectAllVisible() {
+    const picked = [];
+    state.nodes.forEach(n => { if (!isNodeHiddenByCollapse(n)) picked.push({ type: 'node', id: n.id }); });
+    state.texts.forEach(tx => picked.push({ type: 'text', id: tx.id }));
+    state.images.forEach(im => picked.push({ type: 'image', id: im.id }));
+    if (!picked.length) return;
+    selectedItems = picked;
+    render();
+    toast(t('toastSelectAll')(picked.length));
+  }
+
+  function nudgeSelected(dx, dy) {
+    const movable = getMovableSelectedObjects();
+    if (!movable.length) return;
+    commit(() => {
+      movable.forEach(({ obj }) => {
+        obj.x = Math.max(16, Math.round(obj.x + dx));
+        obj.y = Math.max(16 + titleOffset(), Math.round(obj.y + dy));
+      });
+    });
+  }
+
+  window.addEventListener('paste', ev => {
+    const tag = document.activeElement?.tagName;
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
+    if (preferInternalClipboard && internalClipboard) {
+      ev.preventDefault();
+      pasteFromClipboard();
+      return;
+    }
+    const cd = ev.clipboardData;
+    if (!cd) return;
+
+    // 1. Check pasted image file (e.g. screenshot)
+    const items = [...(cd.items || [])];
+    const imgItem = items.find(it => it.type && it.type.startsWith('image/'));
+    if (imgItem) {
+      const file = imgItem.getAsFile();
+      if (file) {
+        ev.preventDefault();
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === 'string') insertImageDataUrl(reader.result);
+        };
+        reader.readAsDataURL(file);
+        return;
+      }
+    }
+
+    // 2. Check cross-tab FlowCraft JSON clipboard payload
+    const text = cd.getData('text/plain');
+    if (text && text.includes('"flowcraftClipboard"')) {
+      try {
+        const parsed = JSON.parse(text);
+        if (parsed && parsed.flowcraftClipboard) {
+          ev.preventDefault();
+          pasteCount++;
+          pastePayload(parsed, 20 * pasteCount, t('toastPasted'));
+          return;
+        }
+      } catch (e) {}
+    }
+
+    // 3. Fallback to internal clipboard
+    if (internalClipboard) {
+      ev.preventDefault();
+      pasteFromClipboard();
+    }
+  });
+
   window.addEventListener('keydown', e => {
     const tag = e.target.tagName;
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
     const mod = e.ctrlKey || e.metaKey;
     const k = e.key.toLowerCase();
+
+    if (e.code === 'Space' && !mod) {
+      e.preventDefault();
+      if (!spacePressed) {
+        spacePressed = true;
+        svg.classList.add('space-pan-ready');
+      }
+      return;
+    }
 
     if (mod && k === 'z') {
       e.preventDefault();
@@ -5786,6 +6485,13 @@
     } else if (mod && k === 'y') {
       e.preventDefault();
       redo();
+    } else if (mod && k === 's') {
+      e.preventDefault();
+      if (persist(false)) toast(t('toastSaved'));
+      else toast(t('toastStorageFull'));
+    } else if (mod && k === 'a') {
+      e.preventDefault();
+      selectAllVisible();
     } else if (mod && k === 'd') {
       e.preventDefault();
       duplicateSelected();
@@ -5796,8 +6502,17 @@
       e.preventDefault();
       cutSelected();
     } else if (mod && k === 'v') {
+      // Let native 'paste' event handle images & cross-tab JSON; fallback if clipboard event doesn't fire
+      if (!navigator.clipboard && internalClipboard) {
+        e.preventDefault();
+        pasteFromClipboard();
+      }
+    } else if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key) && selectedItems.length) {
       e.preventDefault();
-      pasteFromClipboard();
+      const step = e.shiftKey ? 10 : 2;
+      const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+      const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+      nudgeSelected(dx, dy);
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
       deleteSelected();
@@ -5816,12 +6531,33 @@
     } else if (!mod && k === 'f') {
       fit();
     } else if (e.key === 'Escape') {
+      closeInlineEditor(false);
       closeAppModal();
       $('#jsonModal').classList.remove('show');
       connectSource = null;
       wireDrag = null;
       pendingSuggestion = null;
       setMode('select');
+    }
+  });
+
+  window.addEventListener('keyup', e => {
+    if (e.code === 'Space' && spacePressed) {
+      spacePressed = false;
+      svg.classList.remove('space-pan-ready');
+    }
+  });
+
+  window.addEventListener('blur', () => {
+    spacePressed = false;
+    preferInternalClipboard = false;
+    svg.classList.remove('space-pan-ready');
+  });
+
+  window.addEventListener('beforeunload', ev => {
+    if (storageQuotaExceeded) {
+      ev.preventDefault();
+      ev.returnValue = '';
     }
   });
 
@@ -5832,8 +6568,8 @@
     state = blankState();
   }
 
-  exportBg = state.exportBg === 'dark' ? 'dark' : 'white';
-  shell.style.background = exportBg === 'dark' ? '#232834' : '#ffffff';
+  syncExportBgFromState();
+  applyLanguageUI();
   renderShapeLibrary();
   render();
   setTimeout(fit, 60);
